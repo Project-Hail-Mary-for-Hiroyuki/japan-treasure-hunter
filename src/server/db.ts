@@ -1,0 +1,63 @@
+import Database from 'better-sqlite3';
+import { cameraSeeds } from '../lib/camera';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { mkdirSync,chmodSync } from 'node:fs';
+import path from 'node:path';
+
+export const dataDir=process.env.JTH_DATA_DIR?path.resolve(process.env.JTH_DATA_DIR):path.join(process.cwd(),'data');
+let connection:Database.Database|undefined;
+export function sqlite(){
+  if(connection)return connection;
+  mkdirSync(dataDir,{recursive:true,mode:0o700});
+  mkdirSync(path.join(dataDir,'uploads'),{recursive:true,mode:0o700});
+  const filename=path.join(dataDir,'treasure.sqlite');
+  connection=new Database(filename);
+  chmodSync(filename,0o600);
+  connection.pragma('journal_mode = WAL');
+  connection.pragma('foreign_keys = ON');
+  connection.pragma('busy_timeout = 5000');
+  const version=connection.pragma('user_version',{simple:true}) as number;
+  if(version>6)throw new Error('このデータベースは新しいアプリで作成されています');
+  if(version<1)connection.transaction(()=>{
+    connection!.exec(`
+      CREATE TABLE products(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE sources(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE comparables(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), source_id TEXT NOT NULL REFERENCES sources(id), data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE assertions(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), source_id TEXT NOT NULL REFERENCES sources(id), data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE history(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE searches(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE analyses(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE TABLE settings(id INTEGER PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data)));
+      CREATE INDEX sources_product ON sources(product_id);
+      CREATE INDEX comparables_product ON comparables(product_id);
+      CREATE INDEX history_product ON history(product_id);
+      CREATE INDEX assertions_product ON assertions(product_id);
+      CREATE INDEX searches_product ON searches(product_id);
+      CREATE INDEX analyses_product ON analyses(product_id);
+      CREATE UNIQUE INDEX comparable_evidence_unique ON comparables(product_id, json_extract(data,'$.url'),json_extract(data,'$.soldDate'),json_extract(data,'$.kind'));
+      PRAGMA user_version = 1;
+    `);
+  })();
+  if(version<2)connection.transaction(()=>{
+    connection!.exec(`CREATE TABLE research(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE, data TEXT NOT NULL CHECK(json_valid(data))); PRAGMA user_version = 2;`);
+  })();
+  if(version<3)connection.transaction(()=>{
+    connection!.exec("CREATE TABLE camera_catalog(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))); PRAGMA user_version = 3;");
+    const insert=connection!.prepare('INSERT INTO camera_catalog(id,data) VALUES (?,?)');
+    for(const model of cameraSeeds)insert.run(model.id,JSON.stringify(model));
+  })();
+  if(version<4)connection.transaction(()=>{connection!.exec("CREATE TABLE market_profiles(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))); PRAGMA user_version = 4;");})();
+  if(version<5)connection.transaction(()=>{connection!.exec("CREATE TABLE demand_observations(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data))); PRAGMA user_version = 5;");})();
+  if(version<6)connection.transaction(()=>{connection!.exec(`
+    CREATE TABLE market_snapshots(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE TABLE treasures(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), canonical_key TEXT NOT NULL UNIQUE, data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE TABLE procurement_sources(id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE TABLE sale_outcomes(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE INDEX market_snapshots_product ON market_snapshots(product_id);
+    CREATE INDEX treasures_product ON treasures(product_id);
+    CREATE INDEX sale_outcomes_product ON sale_outcomes(product_id);
+    PRAGMA user_version = 6;
+  `);})();
+  return connection;
+}
+export const db=()=>drizzle(sqlite());
