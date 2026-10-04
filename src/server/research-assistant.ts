@@ -16,7 +16,11 @@ async function search(query:string,index:number):Promise<WebEvidence[]>{
   return parsed.data.results.slice(0,10).map((r,i)=>({id:`${index}-${i}`,title:r.title.slice(0,300),url:r.url,snippet:(r.content??'').replace(/\s+/g,' ').slice(0,1000),engine:(r.engines??[]).slice(0,3).join(', ')||'SearXNG'}));
 }
 export async function runWebResearch(input:unknown){
-  const {prompt}=webResearchInput.parse(input),now=new Date(),plan=planWebResearch(prompt,now),settled=await Promise.allSettled(plan.searchQueries.map(search));
+  const {prompt}=webResearchInput.parse(input),now=new Date(),plan=planWebResearch(prompt,now);
+  // Query sequentially. Bursting several searches at once can make upstream engines
+  // throttle a local SearXNG instance and turn a valid broad search into zero results.
+  const settled:PromiseSettledResult<WebEvidence[]>[]=[];
+  for(let i=0;i<plan.searchQueries.length;i++){try{settled.push({status:'fulfilled',value:await search(plan.searchQueries[i],i)});}catch(reason){settled.push({status:'rejected',reason});}}
   const success=settled.filter((r):r is PromiseFulfilledResult<WebEvidence[]>=>r.status==='fulfilled');if(!success.length){const failed=settled.find(r=>r.status==='rejected') as PromiseRejectedResult|undefined;throw failed?.reason instanceof AppError?failed.reason:new AppError('Web検索を実行できませんでした',502);}
   const byUrl=new Map<string,WebEvidence>();for(const r of success)for(const e of r.value)if(!byUrl.has(e.url))byUrl.set(e.url,e);const evidence=[...byUrl.values()].slice(0,50),candidates=extractWebCandidates(evidence,plan),warnings:string[]=[];
   if(success.length<plan.searchQueries.length)warnings.push(`${plan.searchQueries.length-success.length}件の検索が失敗しました。取得できた結果だけを表示しています。`);

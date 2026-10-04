@@ -1,3 +1,4 @@
+import { watchedSellerSchema,sellerListingSchema,sellerListingEventSchema } from '../lib/seller-watch-schema';
 import Database from 'better-sqlite3';
 import { cameraSeeds } from '../lib/camera';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -17,7 +18,7 @@ export function sqlite(){
   connection.pragma('foreign_keys = ON');
   connection.pragma('busy_timeout = 5000');
   const version=connection.pragma('user_version',{simple:true}) as number;
-  if(version>6)throw new Error('このデータベースは新しいアプリで作成されています');
+  if(version>9)throw new Error('このデータベースは新しいアプリで作成されています');
   if(version<1)connection.transaction(()=>{
     connection!.exec(`
       CREATE TABLE products(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)));
@@ -58,6 +59,27 @@ export function sqlite(){
     CREATE INDEX sale_outcomes_product ON sale_outcomes(product_id);
     PRAGMA user_version = 6;
   `);})();
+  if(version<7)connection.transaction(()=>{connection!.exec(`
+    CREATE TABLE watchlist(id TEXT PRIMARY KEY, ebay_item_id TEXT NOT NULL UNIQUE, linked_product_id TEXT REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+    PRAGMA user_version = 7;
+  `);})();
+  if(version<8)connection.transaction(()=>{connection!.exec(`
+    CREATE TABLE watched_sellers(id TEXT PRIMARY KEY, seller_key TEXT NOT NULL UNIQUE, data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE TABLE seller_listings(id TEXT PRIMARY KEY, seller_id TEXT NOT NULL REFERENCES watched_sellers(id), ebay_item_id TEXT NOT NULL, linked_product_id TEXT REFERENCES products(id), data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE UNIQUE INDEX seller_listings_identity ON seller_listings(seller_id,ebay_item_id);
+    CREATE TABLE seller_listing_events(id TEXT PRIMARY KEY, seller_id TEXT NOT NULL REFERENCES watched_sellers(id), ebay_item_id TEXT NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)));
+    CREATE INDEX seller_listing_events_seller ON seller_listing_events(seller_id);
+    PRAGMA user_version = 8;
+  `);})();
+  if(version<9)connection.transaction(()=>{
+    // Add JSON fields with backward-compatible defaults; existing tables and identities stay intact.
+    for(const [table,schema] of [['watched_sellers',watchedSellerSchema],['seller_listings',sellerListingSchema],['seller_listing_events',sellerListingEventSchema]] as const){
+      const rows=connection!.prepare(`SELECT id,data FROM ${table}`).all() as {id:string;data:string}[];
+      const update=connection!.prepare(`UPDATE ${table} SET data=? WHERE id=?`);
+      for(const row of rows)update.run(JSON.stringify(schema.parse(JSON.parse(row.data))),row.id);
+    }
+    connection!.pragma('user_version = 9');
+  })();
   return connection;
 }
 export const db=()=>drizzle(sqlite());

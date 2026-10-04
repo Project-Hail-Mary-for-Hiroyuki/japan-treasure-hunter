@@ -4,7 +4,7 @@ export type Ocr=z.infer<typeof ocrSchema>;
 export type ExtractedField='name'|'brand'|'model'|'price'|'domesticShipping'|'condition'|'category';
 export type Suggestion={field:ExtractedField;value:string;evidence:string;line:number;confidence:number;status:'推定'};
 export type ScreenshotDraft={id:string;createdAt:string;expiresAt:string;engine:string;rawText:string;lines:Ocr['lines'];candidates:Suggestion[];warnings:string[]};
-const makers:[RegExp,string,string][]=[[/\bSEIKO\b|セイコー/i,'SEIKO','腕時計'],[/\bCITIZEN\b|シチズン/i,'CITIZEN','腕時計'],[/\bPILOT\b|パイロット/i,'PILOT','筆記具'],[/\bSAILOR\b|セーラー/i,'SAILOR','筆記具'],[/\bPLATINUM\b|プラチナ万年筆/i,'PLATINUM','筆記具'],[/MITSUBISHI|三菱|\bUNI\b/i,'Mitsubishi Uni','筆記具'],[/\bCANON\b|キヤノン|キャノン/i,'Canon','カメラ・レンズ'],[/\bNIKON\b|ニコン/i,'Nikon','カメラ・レンズ'],[/\bOLYMPUS\b|オリンパス/i,'Olympus','カメラ・レンズ'],[/\bPENTAX\b|ペンタックス/i,'Pentax','カメラ・レンズ'],[/\bMINOLTA\b|ミノルタ/i,'Minolta','カメラ・レンズ']];
+const makers:[RegExp,string,string][]=[[/\bSONY\b|ソニー/i,'Sony','カメラ・レンズ'],[/\bSIGMA\b|シグマ/i,'Sigma','カメラ・レンズ'],[/\bSEIKO\b|セイコー/i,'SEIKO','腕時計'],[/\bCITIZEN\b|シチズン/i,'CITIZEN','腕時計'],[/\bPILOT\b|パイロット/i,'PILOT','筆記具'],[/\bSAILOR\b|セーラー/i,'SAILOR','筆記具'],[/\bPLATINUM\b|プラチナ万年筆/i,'PLATINUM','筆記具'],[/MITSUBISHI|三菱|\bUNI\b/i,'Mitsubishi Uni','筆記具'],[/\bCANON\b|キヤノン|キャノン/i,'Canon','カメラ・レンズ'],[/\bNIKON\b|ニコン/i,'Nikon','カメラ・レンズ'],[/\bOLYMPUS\b|オリンパス/i,'Olympus','カメラ・レンズ'],[/\bPENTAX\b|ペンタックス/i,'Pentax','カメラ・レンズ'],[/\bMINOLTA\b|ミノルタ/i,'Minolta','カメラ・レンズ']];
 
 /** 文字認識値の整理だけを行う。認識信頼値は「同一商品の確率」ではない。 */
 export function extractScreenshot(ocr:Ocr){
@@ -29,6 +29,12 @@ export function extractScreenshot(ocr:Ocr){
     if(/\bEOS\s+M(?:\d+|\s+Mark\s+\w+)?\b/i.test(line)){
       const match=line.match(/\bEOS\s+M(?:\d+|\s+Mark\s+\w+)?\b/i)!;add('model',match[0].replace(/\s+/g,' '),i);
     }
+    // Keep explicit mount/family designations and optical suffixes. A family alone is not a model.
+    const lens=/\b(?:EF-S|EF-M|EF|RF|FE|E|Z|F)\s+\d{1,3}(?:-\d{1,3})?\s*mm\s+F\/?\d(?:\.\d)?(?:-\d(?:\.\d)?)?(?:\s+(?:IS|STM|USM|OSS|VR|II|III|G|GM|S|L))*(?![\w.-])/gi;
+    for(const match of line.matchAll(lens))add('model',match[0].toUpperCase().replace(/\s+/g,' '),i);
+    for(const match of line.matchAll(/\b\d{1,3}(?:-\d{1,3})?\s*mm\s+F\/?\d(?:\.\d)?\s+(?:DG DN|DC DN)(?:\s+(?:ART|CONTEMPORARY|SPORTS))?\b/gi))add('model',match[0].toUpperCase().replace(/\s+/g,' '),i);
+    for(const match of line.matchAll(/\bMYU\s+(?:701|STRIPE|90)\b/gi))add('model',match[0].toUpperCase().replace(/\s+/g,' '),i);
+    if(/\bSEIKO\b|セイコー/i.test(line))for(const match of line.matchAll(/\b(?:SARB|SBDC|SBDX|SBBN|SBGX|SBGA|SRP|SRPD|SKX|SNK)\d{3,4}\b/gi))add('model',match[0].toUpperCase(),i);
     if(/1911|7223系/.test(line))warnings.push('シリーズ名だけでは同一商品の判定はできません。サイズ・仕様・刻印を追加確認してください。');
     const context=(lines[i-1]??'')+' '+line;
     const excluded=/月々|分割|ポイント|クーポン|割引|還元|参考価格|定価|希望価格|値引|値下げ前/.test(context);

@@ -2,7 +2,7 @@ import { describe,it,expect } from 'vitest';
 import { parseCopiedResults,referenceOptions,researchEstimate,listingUrl } from '../src/lib/research';
 import { researchInput,type Dataset } from '../src/lib/model';
 import { product,comparable,settings,NOW } from './fixtures';
-const data:Dataset={marketSnapshots:[],treasures:[],procurementSources:[],saleOutcomes:[],demandObservations:[],marketProfiles:[],cameraCatalog:[],products:[product],comparables:[comparable(),comparable({price:'110'}),comparable({price:'90'})],sources:[],assertions:[],history:[],searches:[],analyses:[],research:[],settings};
+const data:Dataset={watchedSellers:[],sellerListings:[],sellerListingEvents:[],watchlist:[],marketSnapshots:[],treasures:[],procurementSources:[],saleOutcomes:[],demandObservations:[],marketProfiles:[],cameraCatalog:[],products:[product],comparables:[comparable(),comparable({price:'110'}),comparable({price:'90'})],sources:[],assertions:[],history:[],searches:[],analyses:[],research:[],settings};
 const row=()=>({...parseCopiedResults('SEIKO 8J41-6140\n¥5,000\n送料込み').rows[0],useReference:true,referenceProductId:product.id});
 describe('検索結果の一括抽出',()=>{
   it('商品名→価格の連続カードを分け、URLを保つ',()=>{

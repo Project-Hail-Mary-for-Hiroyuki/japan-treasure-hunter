@@ -18,7 +18,7 @@ const now=()=>new Date().toISOString();
 export function dataset():Dataset{
   return sqlite().transaction(()=>{
     const d=db();
-    return {marketSnapshots:d.select().from(t.marketSnapshots).all().map(x=>x.data),treasures:d.select().from(t.treasures).all().map(x=>x.data),procurementSources:d.select().from(t.procurementSources).all().map(x=>x.data),saleOutcomes:d.select().from(t.saleOutcomes).all().map(x=>x.data),demandObservations:d.select().from(t.demandObservations).all().map(x=>x.data),marketProfiles:d.select().from(t.marketProfiles).all().map(x=>x.data),cameraCatalog:d.select().from(t.cameraCatalog).all().map(x=>x.data),research:d.select().from(t.research).all().map(x=>x.data),products:d.select().from(t.products).all().map(x=>x.data),comparables:d.select().from(t.comparables).all().map(x=>x.data),sources:d.select().from(t.sources).all().map(x=>x.data),assertions:d.select().from(t.assertions).all().map(x=>x.data),history:d.select().from(t.history).all().map(x=>x.data),searches:d.select().from(t.searches).all().map(x=>x.data),analyses:d.select().from(t.analyses).all().map(x=>x.data),settings:d.select().from(t.settings).get()?.data??defaultSettings};
+    return {watchedSellers:d.select().from(t.watchedSellers).all().map(x=>x.data),sellerListings:d.select().from(t.sellerListings).all().map(x=>x.data),sellerListingEvents:d.select().from(t.sellerListingEvents).all().map(x=>x.data),watchlist:d.select().from(t.watchlist).all().map(x=>x.data),marketSnapshots:d.select().from(t.marketSnapshots).all().map(x=>x.data),treasures:d.select().from(t.treasures).all().map(x=>x.data),procurementSources:d.select().from(t.procurementSources).all().map(x=>x.data),saleOutcomes:d.select().from(t.saleOutcomes).all().map(x=>x.data),demandObservations:d.select().from(t.demandObservations).all().map(x=>x.data),marketProfiles:d.select().from(t.marketProfiles).all().map(x=>x.data),cameraCatalog:d.select().from(t.cameraCatalog).all().map(x=>x.data),research:d.select().from(t.research).all().map(x=>x.data),products:d.select().from(t.products).all().map(x=>x.data),comparables:d.select().from(t.comparables).all().map(x=>x.data),sources:d.select().from(t.sources).all().map(x=>x.data),assertions:d.select().from(t.assertions).all().map(x=>x.data),history:d.select().from(t.history).all().map(x=>x.data),searches:d.select().from(t.searches).all().map(x=>x.data),analyses:d.select().from(t.analyses).all().map(x=>x.data),settings:d.select().from(t.settings).get()?.data??defaultSettings};
   })();
 }
 export function addCamera(input:unknown){
@@ -234,7 +234,14 @@ function parseBackup(input:unknown){
   if(createHash('sha256').update(b.payload).digest('hex')!==b.sha256)throw new AppError('バックアップのチェックサムが一致しません');
   const value=payloadSchema.parse(JSON.parse(b.payload)),data=value.data;
   const ps=new Set(data.products.map(x=>x.id)),sources=new Map(data.sources.map(x=>[x.id,x]));
-  for(const collection of [data.marketSnapshots,data.treasures,data.procurementSources,data.saleOutcomes,data.demandObservations,data.marketProfiles,data.cameraCatalog,data.research,data.products,data.sources,data.comparables,data.assertions,data.history,data.searches,data.analyses])if(new Set(collection.map(x=>x.id)).size!==collection.length)throw new AppError('IDが重複しています');
+  for(const collection of [data.watchedSellers,data.sellerListings,data.sellerListingEvents,data.watchlist,data.marketSnapshots,data.treasures,data.procurementSources,data.saleOutcomes,data.demandObservations,data.marketProfiles,data.cameraCatalog,data.research,data.products,data.sources,data.comparables,data.assertions,data.history,data.searches,data.analyses])if(new Set(collection.map(x=>x.id)).size!==collection.length)throw new AppError('IDが重複しています');
+  if(new Set(data.watchedSellers.map(x=>x.sellerKey)).size!==data.watchedSellers.length)throw new AppError('監視セラーが重複しています');
+  if(new Set(data.sellerListings.map(x=>x.sellerId+'|'+x.ebayItemId)).size!==data.sellerListings.length)throw new AppError('セラー商品が重複しています');
+  const sellerIds=new Set(data.watchedSellers.map(x=>x.id));
+  for(const x of [...data.sellerListings,...data.sellerListingEvents])if(!sellerIds.has(x.sellerId))throw new AppError('セラー参照が壊れています');
+  for(const x of data.sellerListings)if(x.linkedProductId&&!ps.has(x.linkedProductId))throw new AppError('セラー商品参照が壊れています');
+  if(new Set(data.watchlist.map(x=>x.ebayItemId)).size!==data.watchlist.length)throw new AppError('eBay商品IDが重複しています');
+  for(const x of data.watchlist)if(x.linkedProductId&&!ps.has(x.linkedProductId))throw new AppError('ウォッチリストの商品参照が壊れています');
   if(new Set(data.research.map(x=>x.fingerprint)).size!==data.research.length)throw new AppError('候補の重複があります');
   for(const r of data.research)if(r.productId&&!ps.has(r.productId)||r.referenceProductId&&!ps.has(r.referenceProductId))throw new AppError('候補の参照が壊れています');
   for(const collection of [data.sources,data.comparables,data.assertions,data.history,data.searches,data.analyses])for(const x of collection)if(!ps.has(x.productId))throw new AppError('商品の参照が壊れています');
@@ -263,13 +270,17 @@ export function restore(input:unknown){
   const name='before-restore-'+Date.now()+'.json';writeFileSync(path.join(dataDir,'backups',name),JSON.stringify(safety),{mode:0o600});
   for(const x of images){const target=path.join(dataDir,'uploads',x.hash+'.png');if(!existsSync(target)){writeFileSync(target+'.tmp',Buffer.from(x.base64,'base64'),{mode:0o600});renameSync(target+'.tmp',target);}}
   sqlite().transaction(()=>{
-    const d=db();for(const table of [t.marketSnapshots,t.treasures,t.procurementSources,t.saleOutcomes,t.demandObservations,t.marketProfiles,t.cameraCatalog,t.research,t.analyses,t.assertions,t.comparables,t.sources,t.history,t.searches,t.products,t.settings])d.delete(table).run();
+    const d=db();for(const table of [t.sellerListingEvents,t.sellerListings,t.watchedSellers,t.watchlist,t.marketSnapshots,t.treasures,t.procurementSources,t.saleOutcomes,t.demandObservations,t.marketProfiles,t.cameraCatalog,t.research,t.analyses,t.assertions,t.comparables,t.sources,t.history,t.searches,t.products,t.settings])d.delete(table).run();
     for(const x of data.procurementSources)d.insert(t.procurementSources).values({id:x.id,data:x}).run();
     for(const x of data.demandObservations)d.insert(t.demandObservations).values({id:x.id,data:x}).run();
     for(const x of data.marketProfiles)d.insert(t.marketProfiles).values({id:x.id,data:x}).run();
     for(const x of data.cameraCatalog)d.insert(t.cameraCatalog).values({id:x.id,data:x}).run();
     for(const x of data.research)d.insert(t.research).values({id:x.id,fingerprint:x.fingerprint,data:x}).run();
     for(const x of data.products)d.insert(t.products).values({id:x.id,revision:x.revision,data:x}).run();
+    for(const x of data.watchedSellers)d.insert(t.watchedSellers).values({id:x.id,sellerKey:x.sellerKey,data:x}).run();
+    for(const x of data.sellerListings)d.insert(t.sellerListings).values({id:x.id,sellerId:x.sellerId,ebayItemId:x.ebayItemId,linkedProductId:x.linkedProductId,data:x}).run();
+    for(const x of data.sellerListingEvents)d.insert(t.sellerListingEvents).values({id:x.id,sellerId:x.sellerId,ebayItemId:x.ebayItemId,data:x}).run();
+    for(const x of data.watchlist)d.insert(t.watchlist).values({id:x.id,ebayItemId:x.ebayItemId,linkedProductId:x.linkedProductId,data:x}).run();
     for(const x of data.sources)d.insert(t.sources).values({id:x.id,productId:x.productId,data:x}).run();
     for(const x of data.comparables)d.insert(t.comparables).values({id:x.id,productId:x.productId,sourceId:x.sourceId,data:x}).run();
     for(const x of data.assertions)d.insert(t.assertions).values({id:x.id,productId:x.productId,sourceId:x.sourceId,data:x}).run();

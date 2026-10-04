@@ -366,3 +366,50 @@ E2Eはインストール済みのGoogle Chromeを利用します。4317番ポー
 4. 許諾と権限を確認した公式APIによる現在出品取得。
 5. 長期間の希少品評価、実販売結果に基づくスコア較正。
 6. VPN＋認証を備えたスマホアクセスとTelegram通知。
+
+## 参考セラー研究（Seller Watchの拡張）
+
+**セラー監視 → 参考セラー → セラーを登録 → 最新情報を取得 → 商品を見る → JTHで分析**。
+
+- 既存のSeller Watch、Browse APIのApplication OAuth、SQLiteの商品・差分履歴、ウォッチリストから商品調査へ進む導線を流用します。Finding API、新しい分析エンジン、常駐巡回は追加していません。
+- 区分は `sourcing`（仕入れ監視）、`competitor`（競合）、`reference`（参考セラー）。表示名・国・タグ・メモ・区分・ストアURLを編集し、セラーを削除できます。取得履歴のあるSeller IDの変更は別セラー登録で行います。削除時はそのセラーの出品・観測履歴・参考構造を削除しますが、既存の商品調査とウォッチリストは保持します。
+- UsedPhotoPro / Roberts Camera、The Camera Outlet、LCC-CAMERA JAPAN、JAPAN Professional Camera Store、ADO CAMERA、kaho_cameraの6候補を表示します。公開ストアの名前・URLを2026-10-03に確認し、**Seller IDは全候補「要確認」**です。ストアのURL名をSeller IDとして自動登録しません。商品ページ等で確認したIDを入力してください。候補は登録欄への入力案であり、起動時にDBへ自動投入するseedではありません。
+- 一覧にタグ、取得件数、最終取得、NEW、PRICE_DOWN、MISSINGを表示。ダッシュボードカードの数は選択した区分・タグの最新観測です。候補6人を未登録のまま登録済み件数に数えません。
+- 商品画像・タイトル・推定ブランド／型番・カテゴリー・状態・価格・送料・合計・Item ID・初回／最終取得・前回価格・価格差を表示します。送料不明や通貨不一致では合計も不明です。画像は `i.ebayimg.com` / `i1.ebayimg.com` / `i2.ebayimg.com` のHTTPSのみを許可し、ブラウザから公式画像へ直接アクセスします。APIの送料はEBAY_US検索範囲の参考値です。特定の配送先への確定送料ではありません。
+- NEW / UNCHANGED / PRICE_DOWN / PRICE_UP / MISSING / RETURNED / DETAIL_CHANGEDを判定。MISSINGは検索範囲で確認できないことを意味し、終了・成約を断定しません。1回最大3ページ・300商品。部分取得・不正行・ID不一致の場合はMISSING判定を保留します。保存済み・無視した商品にも所在の差分を追跡します。UNCHANGEDは現在の商品に保存し、同じ内容のイベント行は増やしません。
+- 商品の「販売方法を研究する」でタイトル文字数、焦点距離、F値、From Japan / Body Only / Lens Only / Tested / As-Is / For Parts / AF / MFを解析。MINT / TOP MINT / Near Mint / Excellent+++++ / Exc+++++等は **Seller Claim** として分離します。タイトルからの型番は確認済みの商品同定ではありません。
+- 「説明・詳細をAPIで取得」は公式 `get_item_by_legacy_id` を1商品ずつ取得し、商品IDとSeller IDの一致を検証します。APIで説明が得られない場合は手動貼り付けにも対応します。HTMLは文字列として解析し、実行しません。Exterior / Optics / Fungus / Haze / Dust / Scratch / Separation / Aperture / AF / MF / Operation / Accessories / Shipping / Returnsの項目を抽出します。
+- **JTH Optical Analysisは説明文の記述解析**であり、実物の光学検査ではありません。明示的な記述だけを `yes / no / slight` とし、不明・矛盾・推測表現は `unknown`。短い根拠文と解析元・日時を保持します。解析済み説明にはその日時を表示し、再取得まで過去の観測として残します。
+- 「この出品を参考にする」はタイトル／説明／Condition／Accessories／Shippingの**構造・項目・定型パターン**だけを保存します。説明全文の保存・一括コピー・自分の出品への丸ごと転用は行いません。保存済み出品はチェックボックスで絞り込み、更新・解除できます。付属品の検出は「表記項目」であり、without capのcapも検出するため付属を保証しません。
+- 参考セラー横断比較では、既存の型番候補キーを使い、現在観測できる商品の価格・送料・合計・Condition・付属品表記項目・タイトル文字数・写真枚数・返品可否を比較できます。通貨換算や状態差の補正は行いません。写真枚数・返品条件がAPIで得られなければ不明です。
+- 「JTHで分析」は既存ウォッチリストへ渡し、国内仕入れ価格・国内送料を入力して既存の商品調査、Sold相場、利益計算へ進みます。すでに商品調査へ登録した商品は直接その詳細を開きます。参考出品のUSD価格を日本仕入れ価格やSoldの証拠に変換しません。
+
+### DBとバックアップ
+
+DB形式は**9**。既存の `watched_sellers` / `seller_listings` / `seller_listing_events` のJSONへ追加項目を入れる移行だけです。既存セラーは `sourcing`、未検証として保持し、送料・説明解析・前回価格・参考構造は不明／未保存にします。既存テーブル、商品、出品ID、出典、費用計算式を変更しません。追加データは従来のJSONバックアップに含まれ、旧バックアップも既定値を補って復旧できます。旧アプリでv9 DBを開くことはできません。
+
+### API
+
+すべて既存のHost/Origin/`X-JTH-Request`保護を使います。
+
+| メソッド・パス | 用途 |
+|---|---|
+| `GET /api/seller-watch` | 既存の一覧・履歴取得 |
+| `POST /api/seller-watch` | 既存登録へ `sellerType / storeName / tags / notes` を追加 |
+| `POST /api/seller-watch/:id/edit` | 既存編集へ区分・表示名・国・ストアURL・未取得Seller IDを追加 |
+| `POST /api/seller-watch/:id/refresh` | 既存の手動取得・差分判定 |
+| `POST /api/seller-watch/:id/delete` | セラーとその観測履歴を削除 |
+| `POST /api/seller-watch/listings/:id/research` | `{}`ならAPI詳細、`{description: "…"}`なら貼り付け解析 |
+| `POST /api/seller-watch/listings/:id/reference` | 参考構造の保存・更新 |
+| `POST /api/seller-watch/listings/:id/unreference` | 参考構造の解除 |
+| `POST /api/seller-watch/listings/:id/save` | 既存のウォッチリスト／JTH分析連携 |
+
+### 設定とエラー
+
+既存の「AI・データ取得 → eBay」に本番環境のClient ID / Client Secretを設定します。Macキーチェーンを流用し、新しいキー・認証方法は不要です。キー未設定、認証・権限不足、429利用上限、ネットワーク失敗、未登録セラー、Seller ID不足、商品0件を画面に表示します。0件だけではセラーの不存在を確定できません。手動貼り付け解析はAPIキーなしでも動きますが、商品取得にはAPIが必要です。
+
+自動更新は実装していません。既存APIの同時実行制御と約2秒の操作間隔を使い、1セラー最大300件、詳細は押した1商品だけを取得します。実際のアプリのAPI利用枠・利用権限は開発者アカウントで確認してください。公式資料：[Browse filters](https://developer.ebay.com/api-docs/buy/static/ref-buy-browse-filters.html)、[Browse search](https://developer.ebay.com/api-docs/buy/browse/resources/item_summary/methods/search)、[getItemByLegacyId](https://developer.ebay.com/api-docs/buy/browse/resources/item/methods/getItemByLegacyId)、[API Call Limits](https://developer.ebay.com/develop/get-started/api-call-limits)。
+
+公開ストア確認元：[UsedPhotoPro](https://www.ebay.com/str/robertscamera)、[The Camera Outlet](https://www.ebay.com/str/kehcameraoutlet)、[LCC-CAMERA JAPAN](https://www.ebay.com/str/lcccamera)、[JAPAN Professional Camera Store](https://www.ebay.com/str/kwcamerastorejp)、[ADO CAMERA](https://www.ebay.com/str/adojapan130)、[kaho_camera](https://www.ebay.com/str/kahocamera)。
+
+今後の候補：最近増えたレンズ系統の期間比較、許諾・利用枠に応じた300件超セラーの観測範囲拡大、構造から自分の商品の事実だけを使う説明作成。自動の需要予測、販売確定、出品操作、他セラー説明のコピーは今回含みません。

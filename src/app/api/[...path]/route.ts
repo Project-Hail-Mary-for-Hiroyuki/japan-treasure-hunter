@@ -1,3 +1,6 @@
+import { importWatchlist,listWatchlist,promoteWatchlist,updateWatchlist } from '@/server/watchlist';
+import { registerSeller,editSeller,deleteSeller,researchSellerListing,saveListingReference,removeListingReference,listSellerWatch,refreshSeller,setSellerListingStatus,saveSellerListingToWatchlist } from '@/server/seller-watch';
+import { watchlistSellers,sellerSignals } from '@/lib/watchlist';
 import { z } from 'zod';
 import sharp from 'sharp';
 import { readFileSync } from 'node:fs';
@@ -23,6 +26,9 @@ async function handle(req:Request,context:Context){
   try{
     guard(req);const {path:segments}=await context.params;const [area,productId,action,childId]=segments;
     if(req.method==='GET'){
+      if(area==='seller-watch'&&!productId)return json(listSellerWatch());
+      if(area==='watchlist'&&!productId)return json({items:listWatchlist()});
+      if(area==='watchlist'&&productId==='sellers'){const items=listWatchlist();return json({sellers:watchlistSellers(items),signals:sellerSignals(items)});}
       if(area==='ebay'&&productId==='status')return json(await keychain('status'));
       if(area==='camera-catalog')return json(repo.dataset().cameraCatalog);
       if(area==='data')return json(repo.dataset());
@@ -34,7 +40,32 @@ async function handle(req:Request,context:Context){
       }
     }
     if(req.method==='POST'){
-      const body=await readJson(req,area==='restore'||area==='validate-backup'?75_000_000:action==='images'||area==='screenshot'?15_000_000:1_000_000);
+      const body=await readJson(req,area==='watchlist'?100000:area==='restore'||area==='validate-backup'?75_000_000:action==='images'||area==='screenshot'?15_000_000:1_000_000);
+      if(area==='seller-watch'){
+        if(!productId)return json(registerSeller(body),201);
+        if(productId==='listings'){
+          z.uuid().parse(action);
+          if(childId==='research')return json(await researchSellerListing(action,body));
+          if(childId==='reference')return json(saveListingReference(action));
+          if(childId==='unreference')return json(removeListingReference(action));
+          if(childId==='save')return json(saveSellerListingToWatchlist(action));
+          if(childId==='ignore')return json(setSellerListingStatus(action,'IGNORED'));
+          if(childId==='restore')return json(setSellerListingStatus(action,'ACTIVE'));
+        }
+        z.uuid().parse(productId);
+        if(action==='refresh')return json(await refreshSeller(productId));
+        if(action==='edit')return json(editSeller(productId,body));
+        if(action==='delete')return json(deleteSeller(productId));
+      }
+      if(area==='watchlist'){
+        if(productId==='import'&&!action)return json(await importWatchlist(body));
+        if(productId==='sync'&&!action)throw new repo.AppError('eBayアカウント同期には追加設定が必要です。現在は商品URLから取り込めます',409);
+        z.uuid().parse(productId);
+        if(action==='promote')return json(promoteWatchlist(productId,body));
+        if(action==='edit')return json(updateWatchlist(productId,body));
+        if(action==='ignore')return json(updateWatchlist(productId,{status:'ignored'}));
+        if(action==='review')return json(updateWatchlist(productId,{status:'reviewing'}));
+      }
       if(area==='web-research')return json(await runWebResearch(body));
       if(area==='ebay'){
         if(productId==='credentials')return json(await ebay.saveCredentials(body));

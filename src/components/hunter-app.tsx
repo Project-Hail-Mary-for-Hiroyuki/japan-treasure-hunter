@@ -10,10 +10,12 @@ import { DiscoveryDesk } from './discovery-desk';
 import { MarketLibrary } from './market-library';
 import { ProductForm } from './product-form';
 import { ProductDetail } from './product-detail';
+import { WatchlistInbox } from './watchlist-inbox';
+import { SellerWatch } from './seller-watch';
 import { EbayConnections } from './ebay-panel';
 import { SettingsView,BackupView } from './settings-view';
 import { SourceIntelligence,TreasureList } from './intelligence-views';
-const nav=[{key:'demand',label:'海外需要を探す',icon:Search},{key:'discover',label:'お宝を探す',icon:Compass},{key:'markets',label:'海外相場の一覧',icon:ArrowLeftRight},{key:'treasures',label:'Treasure List',icon:Bookmark},{key:'sources',label:'仕入れ先評価',icon:ShieldCheck},{key:'dashboard',label:'ダッシュボード',icon:LayoutDashboard},{key:'research',label:'まとめて調査',icon:ListFilter},{key:'new',label:'新規商品調査',icon:Search},{key:'candidates',label:'候補一覧',icon:ListFilter},{key:'compare',label:'国内・海外の比較',icon:ArrowLeftRight},{key:'watch',label:'監視リスト',icon:Bookmark},{key:'inventory',label:'仕入れ・販売の記録',icon:Package}];
+const nav=[{key:'ebay-watchlist',label:'eBay ウォッチリスト',icon:Bookmark},{key:'seller-watch',label:'セラー監視',icon:Search},{key:'demand',label:'海外需要を探す',icon:Search},{key:'discover',label:'お宝を探す',icon:Compass},{key:'markets',label:'海外相場の一覧',icon:ArrowLeftRight},{key:'treasures',label:'Treasure List',icon:Bookmark},{key:'sources',label:'仕入れ先評価',icon:ShieldCheck},{key:'dashboard',label:'ダッシュボード',icon:LayoutDashboard},{key:'research',label:'まとめて調査',icon:ListFilter},{key:'new',label:'新規商品調査',icon:Search},{key:'candidates',label:'候補一覧',icon:ListFilter},{key:'compare',label:'国内・海外の比較',icon:ArrowLeftRight},{key:'watch',label:'監視リスト',icon:Bookmark},{key:'inventory',label:'仕入れ・販売の記録',icon:Package}];
 const settingsNav=[{key:'settings',label:'利益計算設定',icon:SlidersHorizontal},{key:'connections',label:'AI・データ取得',icon:Settings2},{key:'backup',label:'データとバックアップ',icon:Database}];
 export function HunterApp(){
   const [data,setData]=useState<Dataset|null>(null),[view,setView]=useState('demand'),[selected,setSelected]=useState(''),[editing,setEditing]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[mobile,setMobile]=useState(false),[newCategory,setNewCategory]=useState<ProductInput['category']>('腕時計');
@@ -36,6 +38,8 @@ export function HunterApp(){
   <div className="main-wrap"><header className="topbar"><div><button className="mobile-toggle" aria-label="メニュー" onClick={()=>setMobile(!mobile)}><Menu size={20}/></button><span className="breadcrumb">ワークスペース</span><ChevronRight size={12}/><span>{[...nav,...settingsNav].find(x=>x.key===(view==='research-detail'?'research':view))?.label??'商品の調査'}</span></div><div className="topbar-right"><span className="local-label"><span/> LOCAL FIRST</span><span className="top-date">{new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric'})}</span><div className="avatar">J</div></div></header>
   <main>{error&&<div role="alert" className="notice error"><span>{error}</span><button aria-label="エラーを閉じる" onClick={()=>setError('')}><X size={16}/></button></div>}{message&&<div role="status" className="toast"><Check size={16}/>{message}</div>}
   {!data?<div className="loading"><Compass size={36}/><h2>リサーチデスクを開いています</h2>{error&&<button className="button secondary" onClick={()=>void refresh().catch(e=>setError(e.message))}><RefreshCw size={16}/>再読み込み</button>}</div>:<>
+    {view==='ebay-watchlist'&&<WatchlistInbox data={data} request={request} refresh={refresh} go={go} focusId={selected}/>}
+    {view==='seller-watch'&&<SellerWatch data={data} request={request} refresh={refresh} go={go}/>}
     {view==='demand'&&<DemandDesk data={data} request={request} refresh={refresh} go={go}/>}
     {view==='dashboard'&&<Dashboard data={data} go={go} start={start}/>}
     {['research','research-detail'].includes(view)&&<ResearchDesk openDetail={view==='research-detail'} key={view+selected} focusId={selected} data={data} request={request} refresh={refresh} go={go}/>}
