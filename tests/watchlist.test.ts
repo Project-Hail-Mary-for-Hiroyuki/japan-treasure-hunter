@@ -67,9 +67,10 @@ describe('repository and backups',()=>{
   const id=r.items[0].id;repo.updateWatchlist(id,{notes:'human note',status:'reviewing'});expect(repo.listWatchlist().find(x=>x.id===id)?.status).toBe('reviewing');repo.updateWatchlist(id,{status:'ignored'});
   const again=await repo.importWatchlist(input,provider);expect(again.updated).toBe(2);expect(repo.listWatchlist()).toHaveLength(2);expect(again.items[0]).toMatchObject({id,notes:'human note',status:'ignored',firstSeenAt:r.items[0].firstSeenAt,importedAt:r.items[0].importedAt});
   expect(()=>repo.promoteWatchlist(id,{category:'カメラ・レンズ',price:'',domesticShipping:'0'})).toThrow();
+  const unknown=repo.promoteWatchlist(r.items[1].id,{category:'カメラ・レンズ',price:null,domesticShipping:null});expect(unknown.product.price).toBeNull();expect(unknown.product.domesticShipping).toBeNull();
   const promoted=repo.promoteWatchlist(id,{category:'カメラ・レンズ',price:'9000',domesticShipping:'700'});expect(promoted.product.identity).toBe('推定');expect(promoted.product.price).toBe('9000');expect(promoted.product.url).toBe('');expect(promoted.product.notes).toContain(r.items[0].url);expect(promoted.item.linkedProductId).toBe(promoted.product.id);
   expect(decisionIntelligence(promoted.product,[],[],settings,scenario).recommendation).not.toBe('BUY');
-  expect(repo.promoteWatchlist(id,{category:'カメラ・レンズ',price:'0',domesticShipping:'0'}).product.id).toBe(promoted.product.id);expect(base.dataset().products).toHaveLength(1);
+  expect(repo.promoteWatchlist(id,{category:'カメラ・レンズ',price:'0',domesticShipping:'0'}).product.id).toBe(promoted.product.id);expect(base.dataset().products).toHaveLength(2);
   expect((await repo.importWatchlist(input,provider)).items[0]).toMatchObject({status:'saved',linkedProductId:promoted.product.id,notes:'human note'});
   const before=repo.listWatchlist();const b=base.backup();base.restore(b);expect(repo.listWatchlist()).toEqual(before);
   const value=JSON.parse(b.payload);delete value.data.watchlist;const payload=JSON.stringify(value);const legacy={...b,payload,sha256:createHash('sha256').update(payload).digest('hex')};expect(()=>base.validateBackup(legacy)).not.toThrow();

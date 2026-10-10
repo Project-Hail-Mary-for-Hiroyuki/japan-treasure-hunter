@@ -12,7 +12,7 @@ test('商品を登録し、同定・事例・試算・監視・復旧を完了�
   await page.getByLabel('型番',{exact:true}).fill('8J41-6140');
   await page.getByLabel('仕様・バリエーション',{exact:true}).fill('白文字盤');
   await page.getByLabel('商品状態',{exact:true}).selectOption('中古・動作確認済み');
-  await page.getByLabel('国内商品価格（円）').fill('5000');
+  await page.getByLabel('国内商品価格（円）').fill('5000');await page.getByLabel('国内送料（円）',{exact:true}).fill('500');
   await page.getByLabel('商品同定の状態').selectOption('確認済み');
   await page.getByLabel('同定の確認根拠',{exact:true}).fill('E2E合成テスト：裏蓋刻印と仕様を確認したというテスト入力');
   await page.getByRole('button',{name:'商品を登録して調査をはじめる'}).click();
@@ -51,7 +51,7 @@ test('商品を登録し、同定・事例・試算・監視・復旧を完了�
   await page.reload();await expect(page.getByText('監視中',{exact:true}).first()).toBeVisible();
   await page.getByRole('button',{name:'判断の履歴'}).click();
   await expect(page.getByText('実売証拠を追加するまで待つ')).toBeVisible();
-  await page.getByRole('button',{name:/^監視リスト/}).click();
+  await page.getByRole('button',{name:'WATCH・監視中',exact:true}).click();
   await expect(page.getByRole('button',{name:new RegExp('E2E TEST '+tag)}).first()).toBeVisible();
   await page.getByRole('button',{name:'データとバックアップ',exact:true}).click();
   const downloadPromise=page.waitForEvent('download');await page.getByRole('link',{name:'バックアップをダウンロード'}).click();const download=await downloadPromise;

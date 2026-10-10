@@ -10,7 +10,7 @@ it('migrates a populated v8 DB and old JSON backups without changing existing ID
   storage.sqlite().prepare('INSERT INTO seller_listings(id,seller_id,ebay_item_id,linked_product_id,data) VALUES(?,?,?,?,?)').run(item.id,seller.id,item.ebayItemId,null,JSON.stringify(item));
   storage.sqlite().pragma('user_version = 8');storage.sqlite().close();vi.resetModules();
   const next=await import('../src/server/db'),nextRepo=await import('../src/server/repository'),sellers=await import('../src/server/seller-watch');
-  expect(next.sqlite().pragma('user_version',{simple:true})).toBe(9);
+  expect(next.sqlite().pragma('user_version',{simple:true})).toBe(10);
   expect(sellers.listSellerWatch().sellers[0]).toMatchObject({id:seller.id,sellerType:'sourcing',identityVerification:'unknown'});
   expect(sellers.listSellerWatch().listings[0]).toMatchObject({id:item.id,status:'MISSING',shipping:null,previousPrice:null,descriptionStudy:null,savedReference:null});
   const backup=nextRepo.backup(),payload=JSON.parse(backup.payload);payload.data.watchedSellers=[legacySeller];payload.data.sellerListings=[item];

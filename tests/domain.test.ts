@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { profit,assessment,marketStats,exclusionReason,normalizeModel } from '../src/lib/domain';
+import { profit,assessment,marketStats,exclusionReason,normalizeModel,nextResearchStep } from '../src/lib/domain';
 import { product,settings,scenario,comparable,NOW } from './fixtures';
 import { productInput,settingsSchema } from '../src/lib/model';
 describe('利益計算（AIを使わない）',()=>{
@@ -27,5 +27,13 @@ describe('統計と判定',()=>{
   it('重大リスクは点数によって打ち消せない',()=>expect(assessment({...product,blocked:true},[comparable(),comparable(),comparable()],[],settings,scenario,NOW).blocking.join('')).toContain('重大リスク'));
   it('古い為替と仮料率は候補承認を止める',()=>{const a=assessment(product,[comparable(),comparable(),comparable()],[],{...settings,fxDate:'2026-01-01',ratesConfirmed:false},scenario,NOW);expect(a.blocking.join('')).toContain('7日');expect(a.blocking.join('')).toContain('仮定');});
   it('価格根拠を逸脱した高値を推奨しない',()=>{const a=assessment(product,[comparable(),comparable(),comparable()],[],settings,{...scenario,saleUsd:'200'},NOW);expect(a.blocking.join('')).toContain('上回っています');});
-  it('未観測の市場件数を低需要による見送りと混同しない',()=>{const a=assessment(product,[comparable(),comparable(),comparable()],[],settings,scenario,NOW);expect(a.decision).toBe('詳細確認');expect(a.ratio).toBeNull();});
+  it('未観測の市場件数を低需要による見送りと混同しない',()=>{const a=assessment(product,[comparable(),comparable(),comparable()],[],settings,scenario,NOW);expect(a.recommendation).toBe('WATCH');expect(a.ratio).toBeNull();expect(a.reasons.join('')).toContain('需要');});
+});
+describe('次にやること',()=>{
+  it('不足情報から次の調査を1つに絞る',()=>{
+    expect(nextResearchStep({...product,model:''},[],NOW).key).toBe('identity');
+    expect(nextResearchStep({...product,price:null},[],NOW).key).toBe('domestic');
+    expect(nextResearchStep(product,[],NOW).key).toBe('sold');
+    expect(nextResearchStep(product,[comparable(),comparable(),comparable()],NOW).key).toBe('profit');
+  });
 });

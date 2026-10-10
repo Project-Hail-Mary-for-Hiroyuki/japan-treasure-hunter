@@ -18,7 +18,7 @@ export function sqlite(){
   connection.pragma('foreign_keys = ON');
   connection.pragma('busy_timeout = 5000');
   const version=connection.pragma('user_version',{simple:true}) as number;
-  if(version>9)throw new Error('このデータベースは新しいアプリで作成されています');
+  if(version>10)throw new Error('このデータベースは新しいアプリで作成されています');
   if(version<1)connection.transaction(()=>{
     connection!.exec(`
       CREATE TABLE products(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)));
@@ -80,6 +80,7 @@ export function sqlite(){
     }
     connection!.pragma('user_version = 9');
   })();
+  if(version<10)connection.transaction(()=>{connection!.exec("CREATE UNIQUE INDEX IF NOT EXISTS seller_sale_evidence_unique ON seller_listing_events(seller_id,json_extract(data,'$.saleEvidence.evidenceKey')) WHERE json_extract(data,'$.kind')='SALE_EVIDENCE'; PRAGMA user_version = 10;");})();
   return connection;
 }
 export const db=()=>drizzle(sqlite());

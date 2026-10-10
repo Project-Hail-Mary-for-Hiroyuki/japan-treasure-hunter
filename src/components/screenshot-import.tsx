@@ -37,7 +37,7 @@ export function ScreenshotImport({onApply,onClear,onBusy,hasApplied,disabled,onP
   <div className="extraction-warnings">{draft.warnings.map(w=><p key={w}><AlertTriangle size={14}/>{w}</p>)}</div>
   <details className="source-detail"><summary>読み取った全文を見る</summary><pre>{draft.rawText}</pre></details>
   {!hasApplied&&<div className="screenshot-apply"><p>選んだ候補で下の入力欄を更新します。未読の価格・送料は空欄にします。修正後に画像との照合チェックを入れて登録してください。</p><button type="button" className="button primary" disabled={disabled} onClick={()=>{
-    const patch:Partial<ProductInput>={name:picks.name||'',brand:picks.brand||'',model:picks.model||'',price:picks.price||'',domesticShipping:picks.domesticShipping||'',condition:(picks.condition||'中古・未確認') as ProductInput['condition'],identity:picks.model?'推定':'不明',identityEvidence:'',notes:draft.rawText.slice(0,10000)};
+    const patch:Partial<ProductInput>={name:picks.name||'',brand:picks.brand||'',model:picks.model||'',price:picks.price||null,domesticShipping:picks.domesticShipping||null,condition:(picks.condition||'中古・未確認') as ProductInput['condition'],identity:picks.model?'推定':'不明',identityEvidence:'',notes:draft.rawText.slice(0,10000)};
     if(picks.category)patch.category=picks.category as ProductInput['category'];
     onApply(patch,draft.id);setExpanded(false);
   }}><Check size={16}/>候補を入力欄に反映する</button></div>}</>}

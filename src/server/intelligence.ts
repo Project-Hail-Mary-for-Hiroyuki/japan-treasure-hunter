@@ -31,7 +31,7 @@ export function saveTreasure(productId:string){
   return sqlite().transaction(()=>{
     const p=product(productId),all=dataset(),key=canonicalProductKey(p);if(!p.brand||!p.model)throw new AppError('Treasure Listにはメーカーと型番の確認が必要です');
     const existing=db().select().from(t.treasures).all().find(x=>x.canonicalKey===key),stats=marketIntelligence(p,all.comparables,all.searches,all.marketSnapshots),profits=profitIntelligence(p,all.settings,latestScenario(productId),all.comparables),at=now();
-    const item:Treasure={id:existing?.id??randomUUID(),productId:p.id,canonicalKey:key,name:p.name,brand:p.brand,model:p.model,variant:p.variant,historicalEbayMedian:stats.medianSoldPrice,historicalDomesticPrice:Number(p.price),maxBuyPrice:profits.breakEvenBuyPrice,expectedProfit:profits.expectedProfit,soldCount:stats.soldCount,lastCheckedAt:at,createdAt:existing?.data.createdAt??at};
+    const item:Treasure={id:existing?.id??randomUUID(),productId:p.id,canonicalKey:key,name:p.name,brand:p.brand,model:p.model,variant:p.variant,historicalEbayMedian:stats.medianSoldPrice,historicalDomesticPrice:p.price===null?null:Number(p.price),maxBuyPrice:profits.buyLimit,buyLimitBasis:'target_profit',expectedProfit:profits.expectedProfit,soldCount:stats.soldCount,lastCheckedAt:at,createdAt:existing?.data.createdAt??at};
     if(existing)db().update(t.treasures).set({productId:p.id,canonicalKey:key,data:item}).where(eq(t.treasures.id,existing.id)).run();else db().insert(t.treasures).values({id:item.id,productId:p.id,canonicalKey:key,data:item}).run();return item;
   })();
 }

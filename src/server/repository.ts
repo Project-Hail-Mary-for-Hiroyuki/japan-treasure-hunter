@@ -210,7 +210,7 @@ export function changeStatus(productId:string,input:unknown){const v=z.object({s
   if(v.status==='仕入れ候補'){
     if(!v.scenario)throw new AppError('販売価格の試算が必要です');
     const all=dataset(),result=assessment(p,all.comparables,all.searches,all.settings,v.scenario);
-    if(result.blocking.length)throw new AppError(result.blocking.join('。'));
+    if(result.recommendation!=='BUY')throw new AppError(result.blocking.join('。')||'BUY条件を満たしていません。根拠を確認してください');
     saveAnalysis(productId,v.scenario);
   }
   putProduct({...p,status:v.status,updatedAt:now(),revision:p.revision+1});addHistory(productId,'状態変更',p.status,v.status,v.reason);
@@ -242,6 +242,17 @@ function parseBackup(input:unknown){
   for(const x of data.sellerListings)if(x.linkedProductId&&!ps.has(x.linkedProductId))throw new AppError('セラー商品参照が壊れています');
   if(new Set(data.watchlist.map(x=>x.ebayItemId)).size!==data.watchlist.length)throw new AppError('eBay商品IDが重複しています');
   for(const x of data.watchlist)if(x.linkedProductId&&!ps.has(x.linkedProductId))throw new AppError('ウォッチリストの商品参照が壊れています');
+  const saleKeys=new Set<string>();
+  const sellersById=new Map(data.watchedSellers.map(x=>[x.id,x]));
+  for(const e of data.sellerListingEvents)if(e.saleEvidence){
+    const sale=e.saleEvidence,owner=sellersById.get(e.sellerId);
+    if(!owner||owner.sellerKey!==sale.sellerUsername.toLowerCase())throw new AppError('販売資料のセラー参照が壊れています');
+    const identity=sale.sourceRecordId?['record',sale.sourceRecordId]:['listing',e.ebayItemId,sale.soldDate];
+    const expectedKey=createHash('sha256').update(JSON.stringify([owner.sellerKey,...identity])).digest('hex');
+    const key=e.sellerId+'|'+sale.evidenceKey;
+    if(expectedKey!==sale.evidenceKey||saleKeys.has(key))throw new AppError('販売資料の識別キーが不正または重複しています');
+    saleKeys.add(key);
+  }
   if(new Set(data.research.map(x=>x.fingerprint)).size!==data.research.length)throw new AppError('候補の重複があります');
   for(const r of data.research)if(r.productId&&!ps.has(r.productId)||r.referenceProductId&&!ps.has(r.referenceProductId))throw new AppError('候補の参照が壊れています');
   for(const collection of [data.sources,data.comparables,data.assertions,data.history,data.searches,data.analyses])for(const x of collection)if(!ps.has(x.productId))throw new AppError('商品の参照が壊れています');

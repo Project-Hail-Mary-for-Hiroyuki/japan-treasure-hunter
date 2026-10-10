@@ -27,8 +27,8 @@ export function ProductForm({initial,category,onSave,onCancel,busy,createMode=fa
   <Field label="販売まで待てる期間"><select value={v.horizon} onChange={e=>field('horizon',e.target.value as ProductInput['horizon'])}><option>短期・90日以内</option><option>長期・1年以内</option></select></Field>
   </div>{v.category==='カメラ・レンズ'&&<CameraStateFields value={v.cameraState} onChange={cameraState=>{set(old=>({...old,cameraState,condition:operationCondition(cameraState.operation)}));setReviewed(false);}}/>}</Panel><Panel title="02　国内の仕入れ情報"><div className="form-grid">
   <Field label="国内商品ページのURL" wide hint="URLを記録します。ページを自動取得する機能は後の段階で追加します。"><input type="url" value={v.url} onChange={e=>field('url',e.target.value)} placeholder="https://…"/></Field>
-  <Field label="国内商品価格（円）"><input required type="number" min="0" step="1" value={v.price} onChange={e=>field('price',e.target.value)}/></Field>
-  <Field label="国内送料（円）"><input required type="number" min="0" value={v.domesticShipping} onChange={e=>field('domesticShipping',e.target.value)}/></Field>
+  <Field label="国内商品価格（円）" hint="未調査なら空欄のまま保存できます。"><input type="number" min="0" step="1" value={v.price??''} onChange={e=>field('price',e.target.value||null)}/></Field>
+  <Field label="国内送料（円）" hint="不明は空欄、送料無料を確認した場合だけ0円。"><input type="number" min="0" value={v.domesticShipping??''} onChange={e=>field('domesticShipping',e.target.value||null)}/></Field>
   <Field label="購入時の追加費用（円）"><input required type="number" min="0" value={v.purchaseFee} onChange={e=>field('purchaseFee',e.target.value)}/></Field>
   <Field label="商品ページの文章・調査メモ" wide><textarea rows={4} value={v.notes} onChange={e=>field('notes',e.target.value)} placeholder="付属品、傷、製造番号、動作状況、交換部品など。元の説明文も残せます。"/></Field>
   </div></Panel><Panel title="03　同定とリスクの確認"><div className="form-grid">

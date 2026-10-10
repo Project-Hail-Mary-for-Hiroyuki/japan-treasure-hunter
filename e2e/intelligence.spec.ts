@@ -17,8 +17,8 @@ test('Treasure保存・市場スナップショット・仕入れ先評価を保
   await page.getByRole('button',{name:'商品を登録して調査をはじめる'}).click();
   await expect(page.getByRole('heading',{name})).toBeVisible();
 
-  await page.getByRole('button',{name:'Treasure Listに保存'}).click();
-  await expect(page.getByRole('status')).toContainText('Treasure Listに保存');
+  await page.getByRole('button',{name:'再仕入れしたい型番に保存'}).click();
+  await expect(page.getByRole('status')).toContainText('再仕入れしたい型番に保存');
 
   await page.getByRole('button',{name:'海外の比較事例'}).click();
   await page.getByRole('button',{name:'集計を記録'}).click();
@@ -35,7 +35,7 @@ test('Treasure保存・市場スナップショット・仕入れ先評価を保
   await page.getByRole('button',{name:'市場スナップショット'}).click();
   await expect(page.getByRole('status').filter({hasText:'市場データをスナップショット保存'})).toBeVisible();
 
-  await page.locator('aside.sidebar nav').first().getByRole('button',{name:'Treasure List'}).click();
+  await page.locator('aside.sidebar nav').first().getByRole('button',{name:'海外相場',exact:true}).click();await page.getByRole('button',{name:'再仕入れしたい型番',exact:true}).click();
   await expect(page.getByRole('button',{name})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button',{name})).toBeVisible();
@@ -46,9 +46,9 @@ test('Treasure保存・市場スナップショット・仕入れ先評価を保
   await expect(page.getByRole('link',{name:/楽天市場/})).toBeVisible();
   await page.getByRole('button',{name:'検索結果を取り込む'}).click();
   await expect(page.getByLabel('検索語・絞り込み条件')).toHaveValue('Canon EF-M 22mm F2 STM Black');
-  await page.locator('aside.sidebar nav').first().getByRole('button',{name:'Treasure List'}).click();
+  await page.locator('aside.sidebar nav').first().getByRole('button',{name:'海外相場',exact:true}).click();await page.getByRole('button',{name:'再仕入れしたい型番',exact:true}).click();
 
-  await page.locator('aside.sidebar nav').first().getByRole('button',{name:'仕入れ先評価'}).click();
+  await page.getByRole('button',{name,exact:true}).click();await page.getByRole('button',{name:'出典と写真',exact:true}).click();await page.getByText('国内の仕入れ先情報を記録する（任意）',{exact:true}).click();
   await page.getByLabel('関連する商品').selectOption({label:name});
   await page.getByLabel('出品者・店舗名').fill(sourceName);
   await page.getByLabel('出品者・店舗URL').fill(`https://example.com/source-${tag}`);
@@ -57,7 +57,7 @@ test('Treasure保存・市場スナップショット・仕入れ先評価を保
   await page.getByLabel('実利益合計（円）').fill('6500');
   await page.getByRole('button',{name:'仕入れ先を保存'}).click();
   await expect(page.getByRole('heading',{name:sourceName})).toBeVisible();
-  await page.reload();
+  await page.reload();await page.getByRole('button',{name:'出典と写真',exact:true}).click();await page.getByText('国内の仕入れ先情報を記録する（任意）',{exact:true}).click();
   await expect(page.getByRole('heading',{name:sourceName})).toBeVisible();
 
   await page.setViewportSize({width:390,height:844});

@@ -108,9 +108,9 @@ export function researchEstimate(row:ResearchInput,data:Dataset,now=new Date(),c
   if(row.domesticShipping===null)reasons.push('国内送料が不明です');
   if(stats.count<3)reasons.push('直近90日の比較可能な実売が3件未満です');
   if(now.getTime()-Date.parse(data.settings.fxDate)>7*86400000)reasons.push('為替の確認から7日以上経過しています');
-  const calc=reasons.length===0&&stats.median!==null?profit({price:row.price!,domesticShipping:row.domesticShipping!,purchaseFee:'0'},settings,{saleUsd:String(stats.median),buyerShippingUsd:'0',buyerTaxUsd:'0',priceEvidence:'参照商品の実売中央値による仮計算'}):null;
+  const calc=reasons.length===0&&stats.q1!==null?profit({price:row.price!,domesticShipping:row.domesticShipping!,purchaseFee:'0'},settings,{saleUsd:String(stats.q1),buyerShippingUsd:'0',buyerTaxUsd:'0',priceEvidence:'参照商品の下位25%点による保守的な仮計算'}):null;
   return {reference,stats,calc,settings,reasons,shippingQuote:reusable&&savedScenario.success?savedScenario.data.shippingQuote:null,shippingSource:reusable&&saved?.internationalShipping?analysis.at:null};
 }
 export function researchToProduct(row:ResearchCandidate){
-  return {...emptyProduct,name:row.name,brand:row.brand,model:row.model,variant:row.variant,category:row.category??emptyProduct.category,condition:row.condition??'中古・未確認',price:row.price??'',domesticShipping:row.domesticShipping??'',url:row.url,identity:row.model?'推定' as const:'不明' as const,notes:row.raw};
+  return {...emptyProduct,name:row.name,brand:row.brand,model:row.model,variant:row.variant,category:row.category??emptyProduct.category,condition:row.condition??'中古・未確認',price:row.price,domesticShipping:row.domesticShipping,url:row.url,identity:row.model?'推定' as const:'不明' as const,notes:row.raw};
 }

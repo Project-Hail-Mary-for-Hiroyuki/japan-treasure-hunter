@@ -1,3 +1,4 @@
+import { saveSellerSale } from '@/server/seller-sales';
 import { importWatchlist,listWatchlist,promoteWatchlist,updateWatchlist } from '@/server/watchlist';
 import { registerSeller,editSeller,deleteSeller,researchSellerListing,saveListingReference,removeListingReference,listSellerWatch,refreshSeller,setSellerListingStatus,saveSellerListingToWatchlist } from '@/server/seller-watch';
 import { watchlistSellers,sellerSignals } from '@/lib/watchlist';
@@ -53,6 +54,7 @@ async function handle(req:Request,context:Context){
           if(childId==='restore')return json(setSellerListingStatus(action,'ACTIVE'));
         }
         z.uuid().parse(productId);
+        if(action==='sales')return json(saveSellerSale(productId,body));
         if(action==='refresh')return json(await refreshSeller(productId));
         if(action==='edit')return json(editSeller(productId,body));
         if(action==='delete')return json(deleteSeller(productId));

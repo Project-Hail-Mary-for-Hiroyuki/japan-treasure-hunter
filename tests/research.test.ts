@@ -35,7 +35,7 @@ describe('型番別の調査再利用',()=>{
   it('人間が条件付き試算を選ぶまでは利益を出さない',()=>{expect(researchEstimate({...row(),useReference:false},data,NOW).calc).toBeNull();});
   it('セットや異なる状態・仕様には同じ型番でも利益を出さない',()=>{for(const patch of [{bundle:true},{condition:'故障・部品取り' as const},{variant:'黒文字盤'}])expect(researchEstimate({...row(),...patch},data,NOW).calc).toBeNull();});
   it('3件以上の証拠で仮計算、期限外・出品価格は除外',()=>{
-    expect(researchEstimate(row(),data,NOW).calc?.net).toBe(2300);
+    expect(researchEstimate(row(),data,NOW).calc?.net).toBe(1875); // P25:105 USD; no median-based inflation
     expect(researchEstimate(row(),{...data,comparables:[...data.comparables.slice(0,2),comparable({kind:'active'})]},NOW).calc).toBeNull();
     expect(researchEstimate(row(),data,new Date('2027-01-01')).calc).toBeNull();
   });

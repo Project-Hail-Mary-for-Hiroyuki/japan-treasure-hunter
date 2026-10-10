@@ -3,7 +3,7 @@ import { emptyProduct } from '../src/lib/model';
 const headers={Origin:'http://127.0.0.1:4317','X-JTH-Request':'1'};
 test('Sold資料を一括保存、相違を確認して採用、商品別送料で試算する',async({page,request})=>{
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
-  const response=await request.post('/api/products',{headers,data:{...emptyProduct,name:'SYNTHETIC Sold Flow '+Date.now(),brand:'Canon',model:'EOS M',category:'カメラ・レンズ',condition:'中古・動作確認済み',variant:'black',identity:'確認済み',identityEvidence:'SYNTHETIC ONLY',price:'5000'}});const p=await response.json();expect(response.ok()).toBe(true);
+  const response=await request.post('/api/products',{headers,data:{...emptyProduct,name:'SYNTHETIC Sold Flow '+Date.now(),brand:'Canon',model:'EOS M',category:'カメラ・レンズ',condition:'中古・動作確認済み',variant:'black',identity:'確認済み',identityEvidence:'SYNTHETIC ONLY',price:'5000',domesticShipping:'500'}});const p=await response.json();expect(response.ok()).toBe(true);
   await page.goto('/#product/'+p.id);await page.getByRole('button',{name:/海外の比較事例/}).click();
   await page.getByText('文章・スクリーンショットを取り込む',{exact:true}).click();
   const cards=['Canon EOS M Body Only','Canon EOS M10 Body Only','Canon EOS M with Lens'].map((name,i)=>`Sold ${day}\n${name}\nUS $${100+i*20}.00\nBuy It Now\nhttps://www.ebay.com/itm/99999100000${i}`).join('\n\n');

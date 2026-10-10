@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import type { Comparable,Product,Search,Scenario,Settings } from './model';
-import { marketStats,profit } from './domain';
+import { marketStats,assessment,soldEconomics,purchaseRedFlags,type PurchaseRedFlag } from './domain';
 import { cameraStateReason } from './camera';
 
-export const redFlags=['MODEL_MISMATCH','VARIANT_UNKNOWN','CONDITION_UNKNOWN','ACCESSORY_MISMATCH','SOLD_SAMPLE_TOO_SMALL','LOW_SELL_THROUGH','STALE_SOURCE_DATA','LISTING_ALREADY_SOLD','POSSIBLE_JUNK','NEGATIVE_DOWNSIDE_PROFIT'] as const;
-export type RedFlag=typeof redFlags[number];
+export const redFlags=purchaseRedFlags;
+export type RedFlag=PurchaseRedFlag;
 export type MatchConfidence='High'|'Medium'|'Low';
 
 const norm=(v:string|undefined)=>v?.normalize('NFKC').trim().toUpperCase().replace(/[\s‐‑‒–—−-]/g,'')??'';
@@ -57,30 +57,12 @@ export function marketIntelligence(p:Product,comparables:Comparable[],searches:S
 }
 
 export function profitIntelligence(p:Product,settings:Settings,base:Scenario,comparables:Comparable[],now=new Date()){
-  const stats=marketStats(p,comparables,now),expectedSale=stats.median,downsideSale=stats.count>=4?stats.q1:stats.count?stats.min:null;
-  const run=(sale:number|null)=>sale===null?null:profit(p,settings,{...base,saleUsd:String(sale),priceSourceKind:'sold',priceEvidence:`確認済みSold ${stats.count}件から計算`});
-  const expected=run(expectedSale),downside=run(downsideSale);
-  return {expectedSale,downsideSale,expectedProfit:expected?.net??null,downsideProfit:downside?.net??null,breakEvenBuyPrice:expected?Math.max(0,Math.floor(Number(p.price)+expected.net)):null,downsideConfidence:(stats.count>=8?'High':stats.count>=4?'Medium':'Low') as MatchConfidence};
+  return soldEconomics(p,settings,base,comparables,now);
 }
 
 export function decisionIntelligence(p:Product,comparables:Comparable[],searches:Search[],settings:Settings,scenario:Scenario,now=new Date(),snapshots:MarketSnapshot[]=[]){
-  const market=marketIntelligence(p,comparables,searches,snapshots,now),match=productMatchConfidence(p),profits=profitIntelligence(p,settings,scenario,comparables,now),flags:RedFlag[]=[];
-  if(match.confidence==='Low'||p.identity==='不明'||!p.model)flags.push('MODEL_MISMATCH');
-  if(!p.variant)flags.push('VARIANT_UNKNOWN');
-  if(p.condition==='中古・未確認')flags.push('CONDITION_UNKNOWN');
-  if(p.cameraState?.accessoriesBasis==='未確認')flags.push('ACCESSORY_MISMATCH');
-  if(market.sampleSize<3)flags.push('SOLD_SAMPLE_TOO_SMALL');
-  if(market.sellThroughRate!==null&&market.sellThroughRate<0.2)flags.push('LOW_SELL_THROUGH');
-  const latestEvidence=[...comparables.filter(c=>c.productId===p.id).map(c=>c.capturedAt),...searches.filter(s=>s.productId===p.id).map(s=>s.observedAt),...snapshots.filter(s=>s.productId===p.id).map(s=>s.retrievedAt)].sort().at(-1);
-  if(latestEvidence&&now.getTime()-Date.parse(latestEvidence)>14*86400000)flags.push('STALE_SOURCE_DATA');
-  if(/(?:売り切れ|売切れ|販売済み|SOLD\s*OUT|SOLD)/i.test(p.notes))flags.push('LISTING_ALREADY_SOLD');
-  if(p.condition==='故障・部品取り'||/ジャンク|故障|部品取り/i.test(p.notes))flags.push('POSSIBLE_JUNK');
-  if(profits.downsideProfit!==null&&profits.downsideProfit<0)flags.push('NEGATIVE_DOWNSIDE_PROFIT');
-  const fatal=flags.some(f=>['MODEL_MISMATCH','LISTING_ALREADY_SOLD','POSSIBLE_JUNK','NEGATIVE_DOWNSIDE_PROFIT'].includes(f));
-  const target=Number(settings.targetProfit),buy=!fatal&&match.confidence==='High'&&p.identity==='確認済み'&&market.sampleSize>=3&&profits.expectedProfit!==null&&profits.expectedProfit>=target&&profits.downsideProfit!==null&&profits.downsideProfit>=target&&flags.length===0;
-  let recommendation:'BUY'|'WATCH'|'SKIP'=buy?'BUY':'WATCH';
-  if(fatal||(market.soldCount===0&&market.activeListingCount!==null)||(profits.expectedProfit!==null&&profits.expectedProfit<0))recommendation='SKIP';
-  return {recommendation,redFlags:[...new Set(flags)],match,market,profits,targetProfit:target};
+  const result=assessment(p,comparables,searches,settings,scenario,now);
+  return {recommendation:result.recommendation,redFlags:result.redFlags,blocking:result.blocking,reasons:result.reasons,match:productMatchConfidence(p),market:marketIntelligence(p,comparables,searches,snapshots,now),profits:result.profits,targetProfit:Number(settings.targetProfit)};
 }
 
 const nullableNumber=z.number().finite().nullable();
@@ -89,7 +71,7 @@ export type MarketSnapshot=z.infer<typeof marketSnapshotSchema>;
 const optionalMetric=z.number().finite().nonnegative().nullable();
 export const manualMarketSnapshotInput=z.object({query:z.string().trim().min(2).max(300),sourceUrl:z.url().refine(v=>{try{return new URL(v).hostname.endsWith('ebay.com');}catch{return false;}},'eBayのProduct Research URLを入力してください'),soldCount:z.number().int().min(0).max(10000000),activeListingCount:z.number().int().min(0).max(10000000).nullable(),sellThroughPercent:z.number().finite().min(0).max(10000).nullable(),medianSoldPrice:optionalMetric,averageSoldPrice:optionalMetric,p25SoldPrice:optionalMetric,p75SoldPrice:optionalMetric,minSoldPrice:optionalMetric,maxSoldPrice:optionalMetric,averageShipping:optionalMetric,lastSoldDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),evidence:z.string().trim().min(1).max(10000)}).strict().superRefine((v,c)=>{if(v.soldCount===0&&[v.medianSoldPrice,v.averageSoldPrice,v.p25SoldPrice,v.p75SoldPrice,v.minSoldPrice,v.maxSoldPrice].some(x=>x!==null))c.addIssue({code:'custom',path:['soldCount'],message:'Sold 0件のとき価格統計は保存できません'});if(v.minSoldPrice!==null&&v.maxSoldPrice!==null&&v.minSoldPrice>v.maxSoldPrice)c.addIssue({code:'custom',path:['maxSoldPrice'],message:'最高価格は最低価格以上にしてください'});});
 export type ManualMarketSnapshotInput=z.infer<typeof manualMarketSnapshotInput>;
-export const treasureSchema=z.object({id:z.uuid(),productId:z.uuid(),canonicalKey:z.string(),name:z.string(),brand:z.string(),model:z.string(),variant:z.string(),historicalEbayMedian:nullableNumber,historicalDomesticPrice:z.number().finite(),maxBuyPrice:nullableNumber,expectedProfit:nullableNumber,soldCount:z.number().int().min(0),lastCheckedAt:z.iso.datetime(),createdAt:z.iso.datetime()});
+export const treasureSchema=z.object({id:z.uuid(),productId:z.uuid(),canonicalKey:z.string(),name:z.string(),brand:z.string(),model:z.string(),variant:z.string(),historicalEbayMedian:nullableNumber,historicalDomesticPrice:nullableNumber,maxBuyPrice:nullableNumber,buyLimitBasis:z.enum(['legacy_break_even','target_profit']).default('legacy_break_even'),expectedProfit:nullableNumber,soldCount:z.number().int().min(0),lastCheckedAt:z.iso.datetime(),createdAt:z.iso.datetime()});
 export type Treasure=z.infer<typeof treasureSchema>;
 export const procurementSourceSchema=z.object({id:z.uuid(),marketplace:z.string(),sellerOrShopName:z.string(),sellerOrShopUrl:z.string(),firstSeenAt:z.iso.datetime(),lastSeenAt:z.iso.datetime(),productIds:z.array(z.uuid()),successfulPurchaseCount:z.number().int().min(0),successfulSaleCount:z.number().int().min(0),actualProfitTotal:z.number().finite(),problemCount:z.number().int().min(0),notes:z.string(),sourceScore:z.number().int().min(0).max(100),sourceConfidence:z.enum(['High','Medium','Low'])});
 export type ProcurementSource=z.infer<typeof procurementSourceSchema>;

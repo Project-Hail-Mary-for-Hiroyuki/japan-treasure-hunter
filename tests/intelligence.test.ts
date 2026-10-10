@@ -23,7 +23,7 @@ describe('Product Identity / match confidence',()=>{
 describe('Market intelligence / BUY WATCH SKIP',()=>{
   const rich=()=>[150,150,150,150,160,170].map(x=>comparable({price:String(x)}));
   it('Sold多数・型番確認済み・下振れ利益ありはBUY候補',()=>{
-    const r=decisionIntelligence(product,rich(),[],settings,scenario,NOW);
+    const r=decisionIntelligence(product,rich(),[],settings,{...scenario,saleUsd:'150'},NOW);
     expect(r.recommendation).toBe('BUY');expect(r.market.sampleSize).toBe(6);expect(r.redFlags).toEqual([]);
   });
   it('Sold1件はWATCHに寄せる',()=>{

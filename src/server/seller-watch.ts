@@ -36,7 +36,7 @@ export function editSeller(id:string,input:unknown){
   if(value.storeUrl){try{if(!parseSellerInput(value.storeUrl).needsConfirmation)throw new Error();}catch{throw new AppError('正規のeBayストアURLを入力してください');}}
   return sqlite().transaction(()=>{
     const current=seller(id),sellerKey=value.sellerUsername?key(value.sellerUsername):current.sellerKey;
-    if(sellerKey!==current.sellerKey&&db().select().from(t.sellerListings).where(eq(t.sellerListings.sellerId,id)).get())throw new AppError('取得履歴のあるSeller IDは変更できません。別のセラーとして登録してください',409);
+    if(sellerKey!==current.sellerKey&&(db().select().from(t.sellerListings).where(eq(t.sellerListings.sellerId,id)).get()||db().select().from(t.sellerListingEvents).where(eq(t.sellerListingEvents.sellerId,id)).get()))throw new AppError('取得履歴のあるSeller IDは変更できません。別のセラーとして登録してください',409);
     const duplicate=db().select().from(t.watchedSellers).where(eq(t.watchedSellers.sellerKey,sellerKey)).get();
     if(duplicate&&duplicate.id!==id)throw new AppError('このSeller IDは登録済みです',409);
     const updated=watchedSellerSchema.parse({...current,...value,sellerKey,identityVerification:sellerKey!==current.sellerKey?'user_confirmed':current.identityVerification,tags:value.tags?[...new Set(value.tags)]:current.tags,updatedAt:now()});

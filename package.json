@@ -1,12 +1,13 @@
 {
   "name": "japan-treasure-hunter",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "scripts": {
     "dev": "NEXT_TELEMETRY_DISABLED=1 next dev --hostname 127.0.0.1 --port 4317",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start --hostname 127.0.0.1 --port 4317",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint src e2e tests",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "ocr:build": "node scripts/build-ocr.mjs",
@@ -35,6 +36,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.87.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.1"
   }

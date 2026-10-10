@@ -23,7 +23,7 @@ export const productInput = z.object({
   name: text(200).min(1, '商品名が必要です'), category: z.enum(['腕時計','筆記具','カメラ・レンズ']),
   catalogId:cameraSchema.shape.id.optional(), cameraState:cameraStateSchema.optional(),
   brand: text(100), model: text(100), variant: text(300), condition: z.enum(conditions),
-  price: money, domesticShipping: money, purchaseFee: money,
+  price: money.nullable(), domesticShipping: money.nullable(), purchaseFee: money,
   url: safeUrl, notes: text(10000), identity: z.enum(identities), identityEvidence: text(3000),
   horizon: z.enum(['短期・90日以内','長期・1年以内']),
   rarityEvidence: text(3000), rarityUrl: safeUrl,
@@ -99,4 +99,4 @@ export const marketProfileSchema=marketProfileInput.safeExtend({id:z.uuid(),revi
 export type MarketProfile=z.infer<typeof marketProfileSchema>;
 export const datasetSchema=z.object({watchedSellers:z.array(watchedSellerSchema).max(100).default([]),sellerListings:z.array(sellerListingSchema).max(50000).default([]),sellerListingEvents:z.array(sellerListingEventSchema).max(200000).default([]),watchlist:z.array(watchlistItemSchema).max(10000).default([]),marketSnapshots:z.array(marketSnapshotSchema).max(50000).default([]),treasures:z.array(treasureSchema).max(10000).default([]),procurementSources:z.array(procurementSourceSchema).max(10000).default([]),saleOutcomes:z.array(saleOutcomeSchema).max(10000).default([]),demandObservations:z.array(demandObservation).max(10000).default([]),marketProfiles:z.array(marketProfileSchema).max(2000).default([]),cameraCatalog:z.array(cameraSchema).max(10000).default([]),products:z.array(productSchema).max(10000),comparables:z.array(comparableSchema).max(100000),sources:z.array(sourceSchema).max(100000),history:z.array(historySchema).max(100000),assertions:z.array(assertionSchema).max(100000),searches:z.array(searchSchema).max(100000),analyses:z.array(analysisSchema).max(50000),research:z.array(researchSchema).max(10000).default([]),settings:settingsSchema}).strict();
 export type Dataset=z.infer<typeof datasetSchema>;
-export const emptyProduct:ProductInput={name:'',category:'腕時計',brand:'',model:'',variant:'',condition:'中古・未確認',price:'0',domesticShipping:'0',purchaseFee:'0',url:'',notes:'',identity:'不明',identityEvidence:'',horizon:'短期・90日以内',rarityEvidence:'',rarityUrl:'',risk:0,riskNotes:'',blocked:false};
+export const emptyProduct:ProductInput={name:'',category:'腕時計',brand:'',model:'',variant:'',condition:'中古・未確認',price:null,domesticShipping:null,purchaseFee:'0',url:'',notes:'',identity:'不明',identityEvidence:'',horizon:'短期・90日以内',rarityEvidence:'',rarityUrl:'',risk:0,riskNotes:'',blocked:false};
