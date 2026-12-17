@@ -2,6 +2,7 @@ import { cameraInput, cameraKey, type CameraModel } from '../lib/camera';
 import { eq } from 'drizzle-orm';
 import { randomUUID, createHash } from 'node:crypto';
 import {
+  chmodSync,
   readFileSync,
   writeFileSync,
   existsSync,
@@ -511,7 +512,7 @@ export function importSoldBatch(productId: string, input: unknown) {
   );
   if (raw.length > 100000)
     throw new AppError('元情報が大きすぎます。画像や文章を分けて取り込んでください');
-  return sqlite().transaction(() => {
+  const result = sqlite().transaction(() => {
     getProduct(productId);
     const existing = productSources(productId).find(
       (s) => s.raw === raw && s.query === v.query && s.url === v.url
@@ -540,6 +541,14 @@ export function importSoldBatch(productId: string, input: unknown) {
     );
     return { sourceId: source.id, count: rows.length, duplicate: false };
   })();
+  if (v.screenshotId) {
+    for (const ext of ['png', 'json']) {
+      try {
+        unlinkSync(path.join(dataDir, 'import-drafts', v.screenshotId + '.' + ext));
+      } catch {}
+    }
+  }
+  return result;
 }
 export function reviewSoldRow(productId: string, batchId: string, input: unknown) {
   const v = z
@@ -1060,11 +1069,12 @@ export function validateBackup(input: unknown) {
 }
 export function restore(input: unknown) {
   const { data, images } = parseBackup(input);
-  // 有効な復旧の直前に現データを保存。失敗した場合はDB transactionが巻き戻す。
-  const safety = backup();
+  // 有効な復旧の直前に現DBをSQLiteスナップショットとして退避（65MB上限なし）。失敗した場合はDB transactionが巻き戻す。
   mkdirSync(path.join(dataDir, 'backups'), { recursive: true, mode: 0o700 });
-  const name = 'before-restore-' + Date.now() + '.json';
-  writeFileSync(path.join(dataDir, 'backups', name), JSON.stringify(safety), { mode: 0o600 });
+  const name = `before-restore-${Date.now()}-${randomUUID().slice(0, 8)}.sqlite`;
+  const safetyPath = path.join(dataDir, 'backups', name);
+  sqlite().prepare('VACUUM INTO ?').run(safetyPath);
+  chmodSync(safetyPath, 0o600);
   for (const x of images) {
     const target = path.join(dataDir, 'uploads', x.hash + '.png');
     if (!existsSync(target)) {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { randomUUID, createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { db, sqlite, dataDir } from './db';
 import { marketProfiles } from './schema';
@@ -189,7 +189,7 @@ export function importBatch(id: string, input: unknown) {
   const raw = soldBatchSchema.parse({ type: 'sold-import-batch', text: v.text, rows, ocr });
   if (JSON.stringify(raw).length > 100000)
     throw new AppError('元資料が大きすぎます。分けて取り込んでください');
-  return sqlite().transaction(() => {
+  const result = sqlite().transaction(() => {
     const p = get(id),
       existing = p.sources.find(
         (s) => s.raw === JSON.stringify(raw) && s.query === v.query && s.url === v.url
@@ -203,6 +203,14 @@ export function importBatch(id: string, input: unknown) {
     persist({ ...p, revision: p.revision + 1, updatedAt: now() });
     return { sourceId: s.id, count: rows.length, duplicate: false };
   })();
+  if (v.screenshotId) {
+    for (const ext of ['png', 'json']) {
+      try {
+        unlinkSync(path.join(dataDir, 'import-drafts', v.screenshotId + '.' + ext));
+      } catch {}
+    }
+  }
+  return result;
 }
 export function reviewRow(id: string, batchId: string, input: unknown) {
   const v = z

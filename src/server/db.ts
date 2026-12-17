@@ -1,8 +1,3 @@
-import {
-  watchedSellerSchema,
-  sellerListingSchema,
-  sellerListingEventSchema,
-} from '../lib/seller-watch-schema';
 import Database from 'better-sqlite3';
 import { cameraSeeds } from '../lib/camera';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
@@ -108,19 +103,40 @@ export function sqlite() {
     })();
   if (version < 9)
     connection.transaction(() => {
-      // Add JSON fields with backward-compatible defaults; existing tables and identities stay intact.
-      for (const [table, schema] of [
-        ['watched_sellers', watchedSellerSchema],
-        ['seller_listings', sellerListingSchema],
-        ['seller_listing_events', sellerListingEventSchema],
-      ] as const) {
+      // Frozen v8 -> v9 field backfills; independent of future schema changes.
+      const v9Defaults: Record<string, Record<string, unknown>> = {
+        watched_sellers: { sellerType: 'sourcing', identityVerification: 'unknown' },
+        seller_listings: {
+          shipping: null,
+          shippingCurrency: null,
+          imageUrl: null,
+          photoCount: null,
+          returnsAccepted: null,
+          missingSince: null,
+          previousPrice: null,
+          previousCurrency: null,
+          titleStudy: null,
+          descriptionStudy: null,
+          savedReference: null,
+        },
+        seller_listing_events: {
+          shipping: null,
+          shippingCurrency: null,
+          previousPrice: null,
+          previousCurrency: null,
+        },
+      };
+      for (const [table, defaults] of Object.entries(v9Defaults)) {
         const rows = connection!.prepare(`SELECT id,data FROM ${table}`).all() as {
           id: string;
           data: string;
         }[];
         const update = connection!.prepare(`UPDATE ${table} SET data=? WHERE id=?`);
-        for (const row of rows)
-          update.run(JSON.stringify(schema.parse(JSON.parse(row.data))), row.id);
+        for (const row of rows) {
+          const parsed = JSON.parse(row.data) as Record<string, unknown>;
+          const merged = { ...defaults, ...parsed };
+          update.run(JSON.stringify(merged), row.id);
+        }
       }
       connection!.pragma('user_version = 9');
     })();
