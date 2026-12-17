@@ -4,7 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { isSafeHttpUrl, isEbayUrl, localDateString, dayDiff } from '../src/lib/safe';
 import { manualMarketSnapshotInput } from '../src/lib/intelligence';
-import { webEvidenceSchema, extractWebCandidates, planWebResearch } from '../src/lib/research-assistant';
+import {
+  webEvidenceSchema,
+  extractWebCandidates,
+  planWebResearch,
+} from '../src/lib/research-assistant';
 import { watchedSellerSchema } from '../src/lib/seller-watch-schema';
 import { marketProfileInput, comparableInput } from '../src/lib/model';
 import { emptyCameraState } from '../src/lib/camera';
@@ -22,7 +26,11 @@ describe('P0-1 / P0-2: URL・ホスト名検証', () => {
       'not-a-url',
     ]) {
       expect(isSafeHttpUrl(bad), bad).toBe(false);
-      expect(webEvidenceSchema.safeParse({ id: '1', title: 't', url: bad, snippet: '', engine: 'x' }).success, bad).toBe(false);
+      expect(
+        webEvidenceSchema.safeParse({ id: '1', title: 't', url: bad, snippet: '', engine: 'x' })
+          .success,
+        bad
+      ).toBe(false);
     }
     expect(isSafeHttpUrl('https://example.com/item')).toBe(true);
     expect(isSafeHttpUrl('http://127.0.0.1:8080/search')).toBe(true);
@@ -52,7 +60,9 @@ describe('P0-1 / P0-2: URL・ホスト名検証', () => {
       updatedAt: '2026-09-19T00:00:00.000Z',
     };
     expect(watchedSellerSchema.safeParse(base).success).toBe(false);
-    expect(watchedSellerSchema.safeParse({ ...base, storeUrl: 'https://www.ebay.com/str/demo' }).success).toBe(true);
+    expect(
+      watchedSellerSchema.safeParse({ ...base, storeUrl: 'https://www.ebay.com/str/demo' }).success
+    ).toBe(true);
   });
 
   it('evil-ebay.com などの偽装ドメインや非 http/https を eBay URL として拒否する', () => {
@@ -91,7 +101,13 @@ describe('P0-1 / P0-2: URL・ホスト名検証', () => {
     const plan = planWebResearch('中古レンズ', new Date('2026-09-28T04:00:00.000Z'));
     const candidates = extractWebCandidates(
       [
-        { id: '1', title: 'Canon EF 50mm F1.8 STM Lens', url: 'https://evil-ebay.com/itm/1', snippet: '', engine: 'test' },
+        {
+          id: '1',
+          title: 'Canon EF 50mm F1.8 STM Lens',
+          url: 'https://evil-ebay.com/itm/1',
+          snippet: '',
+          engine: 'test',
+        },
       ],
       plan
     );
@@ -116,8 +132,18 @@ describe('P0-3: SearXNG の IPv6 [::1]・リダイレクト拒否・URL フィ�
         return new Response(
           JSON.stringify({
             results: [
-              { title: 'Canon EF 50mm F1.8 STM', content: 'bad link', url: 'javascript:alert(1)', engines: ['test'] },
-              { title: 'Canon EF 50mm F1.8 STM Lens', content: 'good link', url: 'https://example.com/lens', engines: ['test'] },
+              {
+                title: 'Canon EF 50mm F1.8 STM',
+                content: 'bad link',
+                url: 'javascript:alert(1)',
+                engines: ['test'],
+              },
+              {
+                title: 'Canon EF 50mm F1.8 STM Lens',
+                content: 'good link',
+                url: 'https://example.com/lens',
+                engines: ['test'],
+              },
             ],
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -151,7 +177,9 @@ describe('P0-3: SearXNG の IPv6 [::1]・リダイレクト拒否・URL フィ�
       })
     );
     const { runWebResearch } = await import('../src/server/research-assistant');
-    await expect(runWebResearch({ prompt: 'ここ3ヶ月の中古Canonレンズを調べて' })).rejects.toThrow('大きすぎます');
+    await expect(runWebResearch({ prompt: 'ここ3ヶ月の中古Canonレンズを調べて' })).rejects.toThrow(
+      '大きすぎます'
+    );
     expect(cancelled).toBe(true);
   });
 });
@@ -201,18 +229,46 @@ describe('P0-4: ローカル暦日ベースの日付境界チェック', () => {
     });
     expect(validParsed.success).toBe(true);
 
-    const aToday = assessment(product, [todayComp, todayComp, todayComp], [], { ...settings, fxDate: today }, scenario, midnightJst);
+    const aToday = assessment(
+      product,
+      [todayComp, todayComp, todayComp],
+      [],
+      { ...settings, fxDate: today },
+      scenario,
+      midnightJst
+    );
     expect(aToday.redFlags).not.toContain('FX_STALE');
 
-    const aFuture = assessment(product, [todayComp, todayComp, todayComp], [], { ...settings, fxDate: tomorrow }, scenario, midnightJst);
+    const aFuture = assessment(
+      product,
+      [todayComp, todayComp, todayComp],
+      [],
+      { ...settings, fxDate: tomorrow },
+      scenario,
+      midnightJst
+    );
     expect(aFuture.redFlags).toContain('FX_STALE');
     expect(aFuture.blocking.join('')).toContain('未来');
 
-    const aStale = assessment(product, [todayComp, todayComp, todayComp], [], { ...settings, fxDate: eightDaysAgo }, scenario, midnightJst);
+    const aStale = assessment(
+      product,
+      [todayComp, todayComp, todayComp],
+      [],
+      { ...settings, fxDate: eightDaysAgo },
+      scenario,
+      midnightJst
+    );
     expect(aStale.redFlags).toContain('FX_STALE');
 
-    expect(saleDateBoundsError({ soldDate: today, retrievedAt: midnightJst.toISOString() }, midnightJst)).toBeNull();
-    expect(saleDateBoundsError({ soldDate: tomorrow, retrievedAt: midnightJst.toISOString() }, midnightJst)).toContain('販売日');
+    expect(
+      saleDateBoundsError({ soldDate: today, retrievedAt: midnightJst.toISOString() }, midnightJst)
+    ).toBeNull();
+    expect(
+      saleDateBoundsError(
+        { soldDate: tomorrow, retrievedAt: midnightJst.toISOString() },
+        midnightJst
+      )
+    ).toContain('販売日');
   });
 });
 
@@ -230,7 +286,9 @@ describe('P0-5: スキーマ整合・バックアップ検証・欠損画像404'
       rarityUrl: '',
     };
     expect(marketProfileInput.safeParse(base).success).toBe(true);
-    expect(marketProfileInput.safeParse({ ...base, condition: '中古・動作確認済み' }).success).toBe(false);
+    expect(marketProfileInput.safeParse({ ...base, condition: '中古・動作確認済み' }).success).toBe(
+      false
+    );
   });
 
   it('validateBackup が 0.14 の追加テーブル件数も含めて返し、欠損画像アクセスは 404 を返す', async () => {
@@ -252,7 +310,14 @@ describe('P0-5: スキーマ整合・バックアップ検証・欠損画像404'
       });
 
       // DB に参照があるが物理ファイルが削除された画像の取得が 500 ではなく 404 (AppError) を返すことを確認
-      const { id: _id, status: _s, createdAt: _c, updatedAt: _u, revision: _r, ...prodInput } = product;
+      const {
+        id: _id,
+        status: _s,
+        createdAt: _c,
+        updatedAt: _u,
+        revision: _r,
+        ...prodInput
+      } = product;
       const p = repo.createProduct(prodInput);
       const png1x1 = Buffer.from(
         '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',

@@ -9,9 +9,7 @@ export function isSafeHttpUrl(value: string): boolean {
   }
 }
 
-export const safeHttpUrl = z
-  .url()
-  .refine(isSafeHttpUrl, 'http/httpsのURLを入力してください');
+export const safeHttpUrl = z.url().refine(isSafeHttpUrl, 'http/httpsのURLを入力してください');
 
 export function isEbayHost(hostname: string): boolean {
   const host = hostname.toLowerCase();

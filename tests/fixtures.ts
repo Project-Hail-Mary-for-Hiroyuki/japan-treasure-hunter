@@ -1,8 +1,84 @@
 import { randomUUID } from 'node:crypto';
-import { defaultSettings,emptyProduct,type Product,type Comparable,type Settings,type Scenario } from '../src/lib/model';
+import {
+  defaultSettings,
+  emptyProduct,
+  type Product,
+  type Comparable,
+  type Settings,
+  type Scenario,
+} from '../src/lib/model';
 // 完全に合成したテストデータ。実際の販売実績ではない。
-export const NOW=new Date('2026-09-19T12:00:00Z');
-export const product:Product={...emptyProduct,id:randomUUID(),name:'TEST ONLY SEIKO 8J41-6140',brand:'SEIKO',model:'8J41-6140',variant:'白文字盤',condition:'中古・動作確認済み',identity:'確認済み',identityEvidence:'テスト用の確認根拠',price:'5000',domesticShipping:'500',purchaseFee:'100',status:'未調査',createdAt:NOW.toISOString(),updatedAt:NOW.toISOString(),revision:1};
-export const settings:Settings={...defaultSettings,fx:'100',fxDate:'2026-09-19',fxSource:'SYNTHETIC TEST RATE',ebayPercent:10,internationalPercent:0,paymentPercent:0,advertisingPercent:0,reservePercent:5,feeTaxPercent:0,fixedFeeUsd:'1',internationalShipping:'1000',packaging:'100',ratesConfirmed:true,feesSource:'SYNTHETIC TEST FEES',targetProfit:'3000'};
-export const scenario:Scenario={saleUsd:'100',buyerShippingUsd:'10',buyerTaxUsd:'0',priceEvidence:'テスト専用の仮定価格'};
-export function comparable(patch:Partial<Comparable>={}):Comparable{return {id:randomUUID(),productId:product.id,sourceId:randomUUID(),title:'SYNTHETIC COMPARABLE',brand:'SEIKO',model:'8J41-6140',variant:'白文字盤',condition:product.condition,kind:'sold',match:'同一・人間確認済み',price:'100',shipping:'10',currency:'USD',priceConfirmed:true,format:'固定価格',bestOffer:false,bundle:false,soldDate:'2026-09-10',sellerCountry:'JP',buyerCountry:'US',url:'https://example.com/test/'+randomUUID(),sourceName:'合成テスト',query:'SYNTHETIC QUERY',capturedAt:NOW.toISOString(),evidence:'合成データ。実市場データではありません',createdAt:NOW.toISOString(),...patch};}
+export const NOW = new Date('2026-09-19T12:00:00Z');
+export const product: Product = {
+  ...emptyProduct,
+  id: randomUUID(),
+  name: 'TEST ONLY SEIKO 8J41-6140',
+  brand: 'SEIKO',
+  model: '8J41-6140',
+  variant: '白文字盤',
+  condition: '中古・動作確認済み',
+  identity: '確認済み',
+  identityEvidence: 'テスト用の確認根拠',
+  price: '5000',
+  domesticShipping: '500',
+  purchaseFee: '100',
+  status: '未調査',
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+  revision: 1,
+};
+export const settings: Settings = {
+  ...defaultSettings,
+  fx: '100',
+  fxDate: '2026-09-19',
+  fxSource: 'SYNTHETIC TEST RATE',
+  ebayPercent: 10,
+  internationalPercent: 0,
+  paymentPercent: 0,
+  advertisingPercent: 0,
+  reservePercent: 5,
+  feeTaxPercent: 0,
+  fixedFeeUsd: '1',
+  internationalShipping: '1000',
+  packaging: '100',
+  ratesConfirmed: true,
+  feesSource: 'SYNTHETIC TEST FEES',
+  targetProfit: '3000',
+};
+export const scenario: Scenario = {
+  saleUsd: '100',
+  buyerShippingUsd: '10',
+  buyerTaxUsd: '0',
+  priceEvidence: 'テスト専用の仮定価格',
+};
+export function comparable(patch: Partial<Comparable> = {}): Comparable {
+  return {
+    id: randomUUID(),
+    productId: product.id,
+    sourceId: randomUUID(),
+    title: 'SYNTHETIC COMPARABLE',
+    brand: 'SEIKO',
+    model: '8J41-6140',
+    variant: '白文字盤',
+    condition: product.condition,
+    kind: 'sold',
+    match: '同一・人間確認済み',
+    price: '100',
+    shipping: '10',
+    currency: 'USD',
+    priceConfirmed: true,
+    format: '固定価格',
+    bestOffer: false,
+    bundle: false,
+    soldDate: '2026-09-10',
+    sellerCountry: 'JP',
+    buyerCountry: 'US',
+    url: 'https://example.com/test/' + randomUUID(),
+    sourceName: '合成テスト',
+    query: 'SYNTHETIC QUERY',
+    capturedAt: NOW.toISOString(),
+    evidence: '合成データ。実市場データではありません',
+    createdAt: NOW.toISOString(),
+    ...patch,
+  };
+}

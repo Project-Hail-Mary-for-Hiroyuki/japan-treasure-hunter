@@ -9,13 +9,15 @@ const path = require('node:path');
   await page.goto(`file://${htmlPath}`, { waitUntil: 'networkidle' });
 
   const count = await page.locator('.page').count();
-  const overflow = await page.locator('.page').evaluateAll((nodes) => nodes
-    .map((node, index) => ({
-      page: index + 1,
-      client: node.clientHeight,
-      scroll: node.scrollHeight,
-    }))
-    .filter((item) => item.scroll > item.client + 2));
+  const overflow = await page.locator('.page').evaluateAll((nodes) =>
+    nodes
+      .map((node, index) => ({
+        page: index + 1,
+        client: node.clientHeight,
+        scroll: node.scrollHeight,
+      }))
+      .filter((item) => item.scroll > item.client + 2)
+  );
 
   console.log(JSON.stringify({ count, overflow }, null, 2));
   await page.pdf({

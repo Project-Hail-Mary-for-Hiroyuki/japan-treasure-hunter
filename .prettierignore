@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.native/
+data/
+test-data/
+test-results/
+playwright-report/
+package-lock.json
+next-env.d.ts
+docs/
+*.md
+*.swift
+*.command
