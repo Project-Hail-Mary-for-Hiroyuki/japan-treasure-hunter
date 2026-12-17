@@ -220,7 +220,11 @@ export type ResearchCache = {
   options: Map<string, Product[]>;
   stats: Map<string, ReturnType<typeof marketStats>>;
 };
-export function referenceOptions(row: ResearchInput, data: Dataset, cache?: ResearchCache) {
+export function referenceOptions(
+  row: ResearchInput,
+  data: Pick<Dataset, 'products'>,
+  cache?: ResearchCache
+) {
   if (incompleteIdentity(row) || !row.brand) return [];
   const key = normalizeModel(row.brand) + '|' + normalizeModel(row.model);
   const found = cache?.options.get(key);

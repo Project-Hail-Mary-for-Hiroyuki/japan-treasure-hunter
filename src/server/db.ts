@@ -13,8 +13,11 @@ export const dataDir = process.env.JTH_DATA_DIR
   ? path.resolve(process.env.JTH_DATA_DIR)
   : path.join(process.cwd(), 'data');
 let connection: Database.Database | undefined;
+let drizzleDb: ReturnType<typeof drizzle> | undefined;
 export function sqlite() {
-  if (connection) return connection;
+  if (connection?.open) return connection;
+  connection = undefined;
+  drizzleDb = undefined;
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   mkdirSync(path.join(dataDir, 'uploads'), { recursive: true, mode: 0o700 });
   const filename = path.join(dataDir, 'treasure.sqlite');
@@ -129,4 +132,8 @@ export function sqlite() {
     })();
   return connection;
 }
-export const db = () => drizzle(sqlite());
+export const db = () => {
+  const conn = sqlite();
+  if (!drizzleDb) drizzleDb = drizzle(conn);
+  return drizzleDb;
+};

@@ -57,13 +57,14 @@ async function handle(req: Request, context: Context) {
         const items = listWatchlist();
         return json({ sellers: watchlistSellers(items), signals: sellerSignals(items) });
       }
+      if (area === 'health' && !productId) return json(repo.healthCheck());
       if (area === 'ebay' && productId === 'status') return json(await keychain('status'));
-      if (area === 'camera-catalog') return json(repo.dataset().cameraCatalog);
+      if (area === 'camera-catalog') return json(repo.listCameraCatalog());
       if (area === 'data') return json(repo.dataset());
       if (area === 'csv-export' || area === 'csv-template')
         return new Response(
           area === 'csv-export'
-            ? exportCsv(repo.dataset())
+            ? exportCsv({ products: repo.listProducts() })
             : '\uFEFFname,category,brand,model,variant,price,domesticShipping,purchaseFee,url,notes\r\n',
           {
             headers: {

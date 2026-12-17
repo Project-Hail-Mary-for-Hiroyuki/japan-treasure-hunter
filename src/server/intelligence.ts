@@ -3,7 +3,14 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, sqlite } from './db';
 import * as t from './schema';
-import { AppError, dataset } from './repository';
+import {
+  AppError,
+  getSettings,
+  listProducts,
+  productAnalyses,
+  productComparables,
+  productSearches,
+} from './repository';
 import {
   canonicalProductKey,
   existingMarketResearchProvider,
@@ -28,8 +35,11 @@ function product(id: string) {
 export function saveMarketSnapshot(productId: string) {
   return sqlite().transaction(() => {
     const p = product(productId),
-      all = dataset(),
-      metrics = existingMarketResearchProvider.getProductResearch(p, all.comparables, all.searches),
+      metrics = existingMarketResearchProvider.getProductResearch(
+        p,
+        productComparables(productId),
+        productSearches(productId)
+      ),
       item: MarketSnapshot = {
         id: randomUUID(),
         productId,
@@ -94,9 +104,7 @@ export function saveManualMarketSnapshot(productId: string, input: unknown) {
 }
 
 function latestScenario(productId: string) {
-  const latest = dataset()
-    .analyses.filter((x) => x.productId === productId)
-    .sort((a, b) => b.at.localeCompare(a.at))[0];
+  const latest = productAnalyses(productId).sort((a, b) => b.at.localeCompare(a.at))[0];
   const parsed = scenarioSchema.safeParse(latest?.input.scenario);
   return parsed.success
     ? parsed.data
@@ -105,16 +113,19 @@ function latestScenario(productId: string) {
 export function saveTreasure(productId: string) {
   return sqlite().transaction(() => {
     const p = product(productId),
-      all = dataset(),
       key = canonicalProductKey(p);
     if (!p.brand || !p.model) throw new AppError('Treasure Listにはメーカーと型番の確認が必要です');
-    const existing = db()
+    const comparables = productComparables(productId),
+      searches = productSearches(productId),
+      snapshots = db()
         .select()
-        .from(t.treasures)
+        .from(t.marketSnapshots)
+        .where(eq(t.marketSnapshots.productId, productId))
         .all()
-        .find((x) => x.canonicalKey === key),
-      stats = marketIntelligence(p, all.comparables, all.searches, all.marketSnapshots),
-      profits = profitIntelligence(p, all.settings, latestScenario(productId), all.comparables),
+        .map((x) => x.data),
+      existing = db().select().from(t.treasures).where(eq(t.treasures.canonicalKey, key)).get(),
+      stats = marketIntelligence(p, comparables, searches, snapshots),
+      profits = profitIntelligence(p, getSettings(), latestScenario(productId), comparables),
       at = now();
     const item: Treasure = {
       id: existing?.id ?? randomUUID(),
@@ -191,7 +202,7 @@ export function saveProcurementSource(input: unknown) {
       sourceScore: 50,
       sourceConfidence: 'Low',
     };
-    const scored = scoreProcurementSource(base, dataset().products),
+    const scored = scoreProcurementSource(base, listProducts()),
       item = procurementSourceSchema.parse({
         ...base,
         sourceScore: scored.score,

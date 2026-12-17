@@ -4,7 +4,13 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, sqlite } from './db';
 import * as t from './schema';
-import { AppError, createProduct, dataset, createComparable } from './repository';
+import {
+  AppError,
+  createProduct,
+  createComparable,
+  listProducts,
+  productComparables,
+} from './repository';
 import {
   researchInput,
   productInput,
@@ -27,12 +33,17 @@ export function importResearch(input: unknown) {
   const batch = batchSchema.parse(input),
     parsed = parseCopiedResults(batch.text);
   return sqlite().transaction(() => {
-    const all = dataset(),
-      keys = new Set(all.research.map((r) => r.fingerprint));
+    const existingResearch = db()
+        .select()
+        .from(t.research)
+        .all()
+        .map((x) => x.data),
+      existingProducts = listProducts(),
+      keys = new Set(existingResearch.map((r) => r.fingerprint));
     const urls = new Set(
       [
-        ...all.products.map((p) => listingUrl(p.url)),
-        ...all.research.map((r) => listingUrl(r.url)),
+        ...existingProducts.map((p) => listingUrl(p.url)),
+        ...existingResearch.map((r) => listingUrl(r.url)),
       ].filter(Boolean)
     );
     let skipped = 0;
@@ -52,7 +63,7 @@ export function importResearch(input: unknown) {
         skipped++;
         continue;
       }
-      if (all.research.length + created.length >= 10000)
+      if (existingResearch.length + created.length >= 10000)
         throw new AppError('候補の上限1万件に達しました');
       const at = new Date().toISOString();
       const candidate: ResearchCandidate = {
@@ -91,17 +102,22 @@ export function updateResearch(id: string, input: unknown) {
     if (old.revision !== v.revision)
       throw new AppError('別の画面で変更されています。再読み込みしてください', 409);
     if (old.productId) throw new AppError('詳細調査へ移した商品は商品画面で編集してください', 409);
-    const all = dataset();
+    const products = listProducts(),
+      researchRows = db()
+        .select()
+        .from(t.research)
+        .all()
+        .map((x) => x.data);
     if (
       v.value.referenceProductId &&
-      !referenceOptions(v.value, all).some((p) => p.id === v.value.referenceProductId)
+      !referenceOptions(v.value, { products }).some((p) => p.id === v.value.referenceProductId)
     )
       throw new AppError('選択した参照先は、確認済みの同じ型番ではありません');
     const url = listingUrl(v.value.url);
     if (
       url &&
-      (all.products.some((p) => listingUrl(p.url) === url) ||
-        all.research.some((r) => r.id !== id && listingUrl(r.url) === url))
+      (products.some((p) => listingUrl(p.url) === url) ||
+        researchRows.some((r) => r.id !== id && listingUrl(r.url) === url))
     )
       throw new AppError('同じ商品URLは保存済みです');
     const row = {
@@ -127,19 +143,21 @@ export function promoteResearch(id: string, input: unknown) {
     .parse(input);
   return sqlite().transaction(() => {
     const row = get(id),
-      all = dataset();
-    if (row.productId) return all.products.find((p) => p.id === row.productId)!;
+      products = listProducts();
+    if (row.productId) return products.find((p) => p.id === row.productId)!;
     if (row.revision !== v.revision)
       throw new AppError('候補が変更されています。選び直してください', 409);
     const url = listingUrl(v.product.url);
-    if (url && all.products.some((p) => listingUrl(p.url) === url))
+    if (url && products.some((p) => listingUrl(p.url) === url))
       throw new AppError('同じ商品URLは登録済みです。候補一覧で確認してください', 409);
-    const reference = all.products.find((p) => p.id === v.referenceProductId);
+    const reference = products.find((p) => p.id === v.referenceProductId);
     if (v.reuseConfirmed) {
       if (!reference || reference.revision !== v.referenceRevision)
         throw new AppError('参照商品の調査が更新されています。戻って再確認してください', 409);
       const compatible =
-        referenceOptions({ ...row, ...v.product }, all).some((p) => p.id === reference.id) &&
+        referenceOptions({ ...row, ...v.product }, { products }).some(
+          (p) => p.id === reference.id
+        ) &&
         normalizeModel(reference.variant) === normalizeModel(v.product.variant) &&
         reference.condition === v.product.condition;
       if (
@@ -175,7 +193,8 @@ export function promoteResearch(id: string, input: unknown) {
     };
     db().insert(t.sources).values({ id: source.id, productId: p.id, data: source }).run();
     if (v.reuseConfirmed && reference) {
-      for (const { item: c, reason } of marketStats(reference, all.comparables).rows) {
+      for (const { item: c, reason } of marketStats(reference, productComparables(reference.id))
+        .rows) {
         if (reason) continue;
         const {
           id: _cid,

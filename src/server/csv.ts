@@ -40,7 +40,7 @@ export function importCsv(csv: string) {
   const rows = previewCsv(csv);
   return sqlite().transaction(() => rows.map((x) => createProduct(x)))();
 }
-export function exportCsv(data: Dataset) {
+export function exportCsv(data: Pick<Dataset, 'products'>) {
   return (
     '\uFEFF' +
     Papa.unparse(

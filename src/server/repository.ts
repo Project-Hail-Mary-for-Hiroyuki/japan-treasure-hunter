@@ -150,6 +150,59 @@ export function dataset(): Dataset {
     };
   })();
 }
+export function healthCheck() {
+  sqlite().prepare('SELECT 1').get();
+  return { ok: true as const };
+}
+export function listProducts(): Product[] {
+  return db()
+    .select()
+    .from(t.products)
+    .all()
+    .map((x) => x.data);
+}
+export function listCameraCatalog(): CameraModel[] {
+  return db()
+    .select()
+    .from(t.cameraCatalog)
+    .all()
+    .map((x) => x.data);
+}
+export function getSettings() {
+  return db().select().from(t.settings).get()?.data ?? defaultSettings;
+}
+export function productSources(productId: string): Source[] {
+  return db()
+    .select()
+    .from(t.sources)
+    .where(eq(t.sources.productId, productId))
+    .all()
+    .map((x) => x.data);
+}
+export function productComparables(productId: string) {
+  return db()
+    .select()
+    .from(t.comparables)
+    .where(eq(t.comparables.productId, productId))
+    .all()
+    .map((x) => x.data);
+}
+export function productSearches(productId: string) {
+  return db()
+    .select()
+    .from(t.searches)
+    .where(eq(t.searches.productId, productId))
+    .all()
+    .map((x) => x.data);
+}
+export function productAnalyses(productId: string) {
+  return db()
+    .select()
+    .from(t.analyses)
+    .where(eq(t.analyses.productId, productId))
+    .all()
+    .map((x) => x.data);
+}
 export function addCamera(input: unknown) {
   const value = cameraInput.parse(input);
   return sqlite().transaction(() => {
@@ -245,11 +298,11 @@ export function registerScreenshot(draftId: string, input: unknown) {
     .strict()
     .parse(input);
   const sourceQuery = 'screenshot-import:' + draftId;
-  const previous = db()
-    .select()
-    .from(t.sources)
-    .all()
-    .find((x) => x.data.query === sourceQuery);
+  const previous = sqlite()
+    .prepare(
+      "SELECT product_id AS productId FROM sources WHERE json_extract(data,'$.query')=? LIMIT 1"
+    )
+    .get(sourceQuery) as { productId: string } | undefined;
   if (previous) return getProduct(previous.productId); // Safe retry after a lost response.
   const folder = path.join(dataDir, 'import-drafts');
   let saved: unknown, bytes: Buffer;
@@ -460,9 +513,8 @@ export function importSoldBatch(productId: string, input: unknown) {
     throw new AppError('元情報が大きすぎます。画像や文章を分けて取り込んでください');
   return sqlite().transaction(() => {
     getProduct(productId);
-    const all = dataset();
-    const existing = all.sources.find(
-      (s) => s.productId === productId && s.raw === raw && s.query === v.query && s.url === v.url
+    const existing = productSources(productId).find(
+      (s) => s.raw === raw && s.query === v.query && s.url === v.url
     );
     if (existing) return { sourceId: existing.id, count: rows.length, duplicate: true };
     const hash = image ? createHash('sha256').update(image).digest('hex') : null;
@@ -511,11 +563,11 @@ export function reviewSoldRow(productId: string, batchId: string, input: unknown
     .parse(input);
   return sqlite().transaction(() => {
     const p = getProduct(productId),
-      all = dataset();
-    const done = all.sources.find((s) => {
+      sources = productSources(productId);
+    const done = sources.find((s) => {
       try {
         const x = soldReviewSchema.parse(JSON.parse(s.raw));
-        return s.productId === productId && x.batchId === batchId && x.index === v.index;
+        return x.batchId === batchId && x.index === v.index;
       } catch {
         return false;
       }
@@ -523,7 +575,7 @@ export function reviewSoldRow(productId: string, batchId: string, input: unknown
     if (done) return { alreadyReviewed: true };
     if (p.revision !== v.revision)
       throw new AppError('商品が更新されました。再読み込みしてください', 409);
-    const source = all.sources.find((s) => s.productId === productId && s.id === batchId);
+    const source = sources.find((s) => s.id === batchId);
     if (!source) throw new AppError('元の一括資料がありません', 404);
     const row = soldBatchSchema.parse(JSON.parse(source.raw)).rows[v.index];
     if (!row) throw new AppError('元の行がありません', 404);
@@ -595,9 +647,8 @@ export function updateComparable(productId: string, comparableId: string, input:
       throw new AppError('取得日時を未来にはできません');
     const url = canonicalUrl(v.value.url);
     if (
-      dataset().comparables.some(
+      productComparables(productId).some(
         (c) =>
-          c.productId === productId &&
           c.id !== comparableId &&
           c.url === url &&
           c.kind === v.value.kind &&
@@ -661,9 +712,11 @@ export function saveSettings(input: unknown) {
 export function saveAnalysis(productId: string, input: unknown) {
   const scenario = scenarioSchema.parse(input);
   return sqlite().transaction(() => {
-    const all = dataset(),
-      p = getProduct(productId),
-      output = assessment(p, all.comparables, all.searches, all.settings, scenario);
+    const p = getProduct(productId),
+      comparables = productComparables(productId),
+      searches = productSearches(productId),
+      settings = getSettings(),
+      output = assessment(p, comparables, searches, settings, scenario);
     const a = {
       id: id(),
       productId,
@@ -671,10 +724,10 @@ export function saveAnalysis(productId: string, input: unknown) {
       version: '1.0' as const,
       input: {
         product: p,
-        settings: effectiveSettings(all.settings, scenario),
+        settings: effectiveSettings(settings, scenario),
         scenario,
-        comparables: all.comparables.filter((c) => c.productId === productId),
-        searches: all.searches.filter((c) => c.productId === productId),
+        comparables,
+        searches,
       },
       output: JSON.parse(JSON.stringify(output)),
     };
@@ -698,9 +751,8 @@ export function saveEbayTrial(productId: string, listing: EbayListing, input: un
     const p = getProduct(productId);
     if (p.revision !== x.revision)
       throw new AppError('商品が変更されています。再読み込みしてください', 409);
-    const existing = dataset().sources.find(
-      (s) => s.productId === productId && s.raw === JSON.stringify(reference)
-    );
+    const rawReference = JSON.stringify(reference);
+    const existing = productSources(productId).find((s) => s.raw === rawReference);
     const source: Source = existing ?? {
       id: id(),
       productId,
@@ -742,8 +794,13 @@ export function changeStatus(productId: string, input: unknown) {
       throw new AppError('データが変更されています。再読み込みしてください', 409);
     if (v.status === '仕入れ候補') {
       if (!v.scenario) throw new AppError('販売価格の試算が必要です');
-      const all = dataset(),
-        result = assessment(p, all.comparables, all.searches, all.settings, v.scenario);
+      const result = assessment(
+        p,
+        productComparables(productId),
+        productSearches(productId),
+        getSettings(),
+        v.scenario
+      );
       if (result.recommendation !== 'BUY')
         throw new AppError(
           result.blocking.join('。') || 'BUY条件を満たしていません。根拠を確認してください'
@@ -776,13 +833,17 @@ export function addImage(productId: string, bytes: Buffer, description: string, 
 }
 export function readUploadedImage(hash: string) {
   if (!/^[a-f0-9]{64}$/.test(hash)) throw new AppError('画像がありません', 404);
-  const data = dataset();
-  if (
-    ![...data.sources, ...data.marketProfiles.flatMap((p) => p.sources)].some(
-      (s) => s.fileHash === hash
-    )
-  )
-    throw new AppError('画像がありません', 404);
+  const conn = sqlite();
+  const referenced =
+    conn
+      .prepare("SELECT 1 FROM sources WHERE json_extract(data,'$.fileHash')=? LIMIT 1")
+      .get(hash) ||
+    conn
+      .prepare(
+        "SELECT 1 FROM market_profiles WHERE EXISTS (SELECT 1 FROM json_each(data,'$.sources') WHERE json_extract(value,'$.fileHash')=?) LIMIT 1"
+      )
+      .get(hash);
+  if (!referenced) throw new AppError('画像がありません', 404);
   const filePath = path.join(dataDir, 'uploads', hash + '.png');
   if (!existsSync(filePath)) throw new AppError('画像がありません', 404);
   return readFileSync(filePath);

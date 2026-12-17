@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   Search,
   ListFilter,
@@ -33,6 +33,7 @@ import { SellerWatch } from './seller-watch';
 import { EbayConnections } from './ebay-panel';
 import { SettingsView, BackupView } from './settings-view';
 import { SourceIntelligence, TreasureList } from './intelligence-views';
+import { HoverHelpOverlay } from './hover-help';
 const nav = [
   {
     key: 'demand',
@@ -125,13 +126,8 @@ export function HunterApp() {
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false),
     [mobile, setMobile] = useState(false),
-    [newCategory, setNewCategory] = useState<ProductInput['category']>('腕時計'),
-    [hoverHelp, setHoverHelp] = useState<{
-      text: string;
-      top: number;
-      left: number;
-      side: 'left' | 'right';
-    } | null>(null);
+    [newCategory, setNewCategory] = useState<ProductInput['category']>('腕時計');
+  const shellRef = useRef<HTMLDivElement>(null);
   const request = useCallback(async (path: string, input?: unknown): Promise<unknown> => {
     const r = await fetch(
       '/api' + path,
@@ -198,85 +194,25 @@ export function HunterApp() {
   }
   const group = workspaceGroup(view);
   const tabs = workspaceTabs[group as keyof typeof workspaceTabs];
-  const p = data?.products.find((p) => p.id === selected);
+  const p = useMemo(
+    () => data?.products.find((item) => item.id === selected),
+    [data?.products, selected]
+  );
+  const progressCounts = useMemo(() => {
+    const products = data?.products ?? [];
+    let active = 0;
+    let unverified = 0;
+    let watching = 0;
+    for (const item of products) {
+      if (!['見送り', '販売済み', '返品・キャンセル'].includes(item.status)) active++;
+      if (item.identity !== '確認済み') unverified++;
+      if (item.status === '監視中') watching++;
+    }
+    return { active, unverified, watching };
+  }, [data?.products]);
   const start = (category?: ProductInput['category']) => {
     setNewCategory(category ?? '腕時計');
     go('new');
-  };
-  const helpTarget = (target: EventTarget | null) => {
-    if (!(target instanceof Element)) return null;
-    const explicit = target.closest('[data-help]') as HTMLElement | null;
-    if (explicit) return explicit;
-    const interactive = target.closest('button,select,summary,a') as HTMLElement | null;
-    return interactive?.closest('.main-wrap') ? interactive : null;
-  };
-  const inferHelp = (el: HTMLElement) => {
-    if (el.dataset.help) return el.dataset.help;
-    const label = (el.getAttribute('aria-label') || el.textContent || '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (el.tagName === 'SELECT') {
-      const field = el.closest('.field'),
-        fieldLabel = field?.querySelector('label span')?.textContent?.trim();
-      return fieldLabel
-        ? `「${fieldLabel}」の値を選びます。`
-        : label
-          ? `「${label}」の表示条件や値を選びます。`
-          : '表示条件や値を選びます。';
-    }
-    if (el.tagName === 'SUMMARY')
-      return label ? `「${label}」の詳しい内容を開閉します。` : '詳しい内容を開閉します。';
-    if (el.tagName === 'A') {
-      if (label.includes('eBay')) return `「${label}」を開き、eBay側の元情報を確認します。`;
-      return label ? `「${label}」を開きます。` : '関連ページを開きます。';
-    }
-    if (!label) return 'この操作を実行します。';
-    if (/削除/.test(label))
-      return `「${label}」を実行します。削除対象を確認してから進めてください。`;
-    if (/無視/.test(label)) return `「${label}」を実行し、この項目を通常の確認対象から外します。`;
-    if (/保存/.test(label)) return `現在の入力内容を保存します（${label}）。`;
-    if (/更新|再調査|再集計/.test(label))
-      return `「${label}」を実行し、最新の情報または集計を確認します。`;
-    if (/取り込/.test(label))
-      return `「${label}」を実行し、取得・貼り付けた情報をJTHの調査へ取り込みます。`;
-    if (/調べる|分析|確認/.test(label))
-      return `「${label}」へ進み、この対象の根拠や詳細を確認します。`;
-    if (/登録/.test(label)) return `入力した内容をJTHへ登録します（${label}）。`;
-    if (/監視/.test(label)) return `「${label}」を実行し、この対象の監視状態を変更します。`;
-    if (/見送/.test(label)) return `「${label}」として記録し、現在の調査候補から外します。`;
-    if (/前へ|次へ/.test(label)) return `一覧の「${label}」へ移動します。`;
-    if (/閉じる|キャンセル/.test(label))
-      return `現在の操作を${label === 'キャンセル' ? '取り消し' : '閉じ'}ます。`;
-    if (/商品を見る/.test(label)) return 'このセラーで観測した商品一覧を表示します。';
-    if (/価格差候補を見る/.test(label))
-      return '国内候補と海外相場を照合した価格差候補の一覧を開きます。';
-    if (/相場/.test(label)) return `「${label}」を開き、eBay実売などの市場根拠を確認します。`;
-    return `「${label}」を実行します。`;
-  };
-  const showHelp = (el: HTMLElement) => {
-    const text = inferHelp(el);
-    if (!text) return;
-    const rect = el.getBoundingClientRect(),
-      showLeft = rect.left > window.innerWidth * 0.62,
-      width = 245,
-      gap = 10;
-    setHoverHelp({
-      text,
-      top: rect.top + rect.height / 2,
-      left: showLeft
-        ? Math.max(8, rect.left - width - gap)
-        : Math.min(window.innerWidth - width - 8, rect.right + gap),
-      side: showLeft ? 'left' : 'right',
-    });
-  };
-  const onHelpOver = (target: EventTarget | null) => {
-    const el = helpTarget(target);
-    if (el) showHelp(el);
-  };
-  const onHelpOut = (target: EventTarget | null, related: EventTarget | null) => {
-    const from = helpTarget(target),
-      to = helpTarget(related);
-    if (from && from !== to) setHoverHelp(null);
   };
   function productValue(p: Product): ProductInput {
     return {
@@ -286,14 +222,8 @@ export function HunterApp() {
     } as ProductInput;
   }
   return (
-    <div
-      className="app-shell"
-      onMouseOverCapture={(e) => onHelpOver(e.target)}
-      onMouseOutCapture={(e) => onHelpOut(e.target, e.relatedTarget)}
-      onFocusCapture={(e) => onHelpOver(e.target)}
-      onBlurCapture={(e) => onHelpOut(e.target, e.relatedTarget)}
-    >
-      <aside className={`sidebar ${mobile ? 'open' : ''}`} onScroll={() => setHoverHelp(null)}>
+    <div className="app-shell" ref={shellRef}>
+      <aside className={`sidebar ${mobile ? 'open' : ''}`}>
         <Brand />
         <button className="sidebar-new" onClick={() => start()}>
           <Plus size={17} />
@@ -310,11 +240,6 @@ export function HunterApp() {
             >
               <Icon size={17} strokeWidth={1.7} />
               {label}
-              {key === 'watch' && !!data?.products.filter((p) => p.status === '監視中').length && (
-                <span className="nav-count">
-                  {data.products.filter((p) => p.status === '監視中').length}
-                </span>
-              )}
             </button>
           ))}
         </nav>
@@ -345,15 +270,7 @@ export function HunterApp() {
           <span className="version">JTH / RESEARCH EDITION 0.14</span>
         </div>
       </aside>
-      {hoverHelp && (
-        <div
-          className={`app-floating-help ${hoverHelp.side === 'left' ? 'help-left' : 'help-right'}`}
-          style={{ top: hoverHelp.top, left: hoverHelp.left }}
-          role="tooltip"
-        >
-          {hoverHelp.text}
-        </div>
-      )}
+      <HoverHelpOverlay containerRef={shellRef} />
       <div className="main-wrap">
         <header className="topbar">
           <div>
@@ -439,19 +356,9 @@ export function HunterApp() {
               )}
               {group === 'demand' && view !== 'dashboard' && (
                 <section className="workspace-progress" aria-label="調査の進み具合">
-                  <span>
-                    調査中{' '}
-                    {
-                      data.products.filter(
-                        (p) => !['見送り', '販売済み', '返品・キャンセル'].includes(p.status)
-                      ).length
-                    }
-                    件
-                  </span>
-                  <span>
-                    同定の確認待ち {data.products.filter((p) => p.identity !== '確認済み').length}件
-                  </span>
-                  <span>監視中 {data.products.filter((p) => p.status === '監視中').length}件</span>
+                  <span>調査中 {progressCounts.active}件</span>
+                  <span>同定の確認待ち {progressCounts.unverified}件</span>
+                  <span>監視中 {progressCounts.watching}件</span>
                   <button className="text-button" onClick={() => go('candidates')}>
                     続きの調査へ
                   </button>
