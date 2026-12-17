@@ -1,6 +1,7 @@
 import { watchedSellerSchema,sellerListingSchema,sellerListingEventSchema } from './seller-watch-schema';
 import { watchlistItemSchema } from './watchlist-schema';
 import { z } from 'zod';
+import { localDateString,safeHttpUrl } from './safe';
 import { demandObservation } from './demand';
 import { cameraSchema,cameraStateSchema,operationCondition } from './camera';
 import { marketSnapshotSchema,procurementSourceSchema,saleOutcomeSchema,treasureSchema } from './intelligence';
@@ -11,10 +12,7 @@ export const identities = ['不明','推定','高確度','確認済み','要手�
 const text = (max = 2000) => z.string().trim().max(max);
 export const money = z.string().regex(/^\d{1,9}(\.\d{1,4})?$/, '0以上の金額を入力してください');
 const percent = z.number().finite().min(0).max(100);
-export const safeUrl = z.union([z.literal(''), z.url().refine(v => {
-  const u = new URL(v);
-  return ['http:','https:'].includes(u.protocol) && !u.username && !u.password;
-}, 'http/httpsのURLを入力してください')]);
+export const safeUrl = z.union([z.literal(''), safeHttpUrl]);
 export const isoDate = z.iso.datetime();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => {
   const d = new Date(v); return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === v;
@@ -50,7 +48,7 @@ export const comparableInput = z.object({
 }).strict().superRefine((v,ctx)=>{
   if(v.cameraState&&v.condition!=='新品'&&v.condition!==operationCondition(v.cameraState.operation))ctx.addIssue({code:'custom',message:'動作の選択と商品状態が一致しません',path:['condition']});
   if(v.kind==='sold'&&!v.soldDate)ctx.addIssue({code:'custom',path:['soldDate'],message:'販売日が必要です'});
-  if(v.soldDate && v.soldDate > v.capturedAt.slice(0,10))ctx.addIssue({code:'custom',path:['soldDate'],message:'販売日は取得日以前にしてください'});
+  if(v.soldDate && v.soldDate > localDateString(new Date(v.capturedAt)))ctx.addIssue({code:'custom',path:['soldDate'],message:'販売日は取得日以前にしてください'});
 });
 export type ComparableInput = z.infer<typeof comparableInput>;
 export const comparableSchema = comparableInput.safeExtend({id:z.uuid(),productId:z.uuid(),sourceId:z.uuid(),createdAt:isoDate});
@@ -68,7 +66,7 @@ export const settingsSchema = z.object({
   if(v.ratesConfirmed&&!v.feesSource)ctx.addIssue({code:'custom',message:'確認元と適用条件を記入してください',path:['feesSource']});
 });
 export type Settings=z.infer<typeof settingsSchema>;
-export const defaultSettings:Settings={fx:'150',fxDate:new Date().toISOString().slice(0,10),fxSource:'試算用の仮定。実レートではありません',ebayPercent:13.6,internationalPercent:1.35,paymentPercent:0,advertisingPercent:0,reservePercent:5,feeTaxPercent:0,fixedFeeUsd:'0.40',internationalShipping:'3000',packaging:'300',otherCosts:'0',sellerDuty:'0',targetProfit:'3000',monthlyTarget:'10000',feesIncludeBuyerTax:true,ratesConfirmed:false,feesSource:''};
+export const defaultSettings:Settings={fx:'150',fxDate:localDateString(),fxSource:'試算用の仮定。実レートではありません',ebayPercent:13.6,internationalPercent:1.35,paymentPercent:0,advertisingPercent:0,reservePercent:5,feeTaxPercent:0,fixedFeeUsd:'0.40',internationalShipping:'3000',packaging:'300',otherCosts:'0',sellerDuty:'0',targetProfit:'3000',monthlyTarget:'10000',feesIncludeBuyerTax:true,ratesConfirmed:false,feesSource:''};
 export const shippingQuoteSchema=z.object({destination:text(100).min(1),weightGrams:z.number().int().min(1).max(100000),service:text(200).min(1),costYen:money,packagingYen:money,source:text(1000).min(1),confirmed:z.boolean()}).strict();
 export const scenarioSchema=z.object({saleUsd:money,buyerShippingUsd:money,buyerTaxUsd:money,priceEvidence:text(1000).min(1),priceSourceKind:z.enum(['active','sold','manual']).optional(),priceSourceId:z.uuid().optional(),shippingQuote:shippingQuoteSchema.optional()}).strict();
 export type Scenario=z.infer<typeof scenarioSchema>;
@@ -93,7 +91,7 @@ export const researchInput=z.object({
 export type ResearchInput=z.infer<typeof researchInput>;
 export const researchSchema=researchInput.extend({id:z.uuid(),revision:z.number().int().positive(),fingerprint:z.string().min(1).max(3000),raw:text(10000),query:text(1000),searchUrl:safeUrl,capturedAt:isoDate,updatedAt:isoDate,productId:z.uuid().nullable()});
 export type ResearchCandidate=z.infer<typeof researchSchema>;
-export const marketProfileInput=z.object({brand:text(100).min(1),model:text(100).min(1),category:productInput.shape.category,variant:text(300),condition:z.enum(conditions),cameraState:cameraStateSchema.optional(),notes:text(3000),rarityEvidence:text(3000),rarityUrl:safeUrl}).strict().superRefine((v,ctx)=>{if(v.cameraState&&v.condition!==operationCondition(v.cameraState.operation))ctx.addIssue({code:'custom',path:['condition'],message:'動作と商品状態を一致させてください'});});
+export const marketProfileInput=z.object({brand:text(100).min(1),model:text(100).min(1),category:productInput.shape.category,variant:text(300),condition:z.enum(conditions),cameraState:cameraStateSchema.optional(),notes:text(3000),rarityEvidence:text(3000),rarityUrl:safeUrl}).strict().superRefine((v,ctx)=>{if(v.cameraState&&v.condition!=='新品'&&v.condition!==operationCondition(v.cameraState.operation))ctx.addIssue({code:'custom',path:['condition'],message:'動作と商品状態を一致させてください'});});
 export type MarketProfileInput=z.infer<typeof marketProfileInput>;
 export const marketProfileSchema=marketProfileInput.safeExtend({id:z.uuid(),revision:z.number().int().positive(),createdAt:isoDate,updatedAt:isoDate,sources:z.array(sourceSchema).max(2000),comparables:z.array(comparableSchema).max(500)});
 export type MarketProfile=z.infer<typeof marketProfileSchema>;

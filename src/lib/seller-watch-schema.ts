@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { safeHttpUrl } from './safe';
 import { sellerSaleEvidenceSchema } from './seller-sales-schema';
 import { titleStudySchema,descriptionStudySchema,listingReferenceSchema } from './listing-study';
 export const sellerTypes=['sourcing','competitor','reference'] as const;
@@ -18,7 +19,7 @@ export function parseSellerInput(raw:string){
   throw new Error('eBayのセラーページURLを入力してください');
 }
 export type SellerStatus='active'|'paused';
-export const watchedSellerSchema=z.object({id:z.uuid(),sellerType:sellerTypeSchema.default('sourcing'),identityVerification:z.enum(['unknown','user_confirmed','api_confirmed']).default('unknown'),sellerUsername:sellerUsernameSchema,sellerKey:z.string().min(1).max(64),storeName:z.string().max(200).nullable(),storeUrl:z.string().url().nullable(),sellerCountry:z.string().max(80).nullable(),feedbackPercentage:z.number().min(0).max(100).nullable(),feedbackScore:z.number().int().nonnegative().nullable(),tags:z.array(z.string().trim().min(1).max(40)).max(12),notes:z.string().max(5000),status:z.enum(['active','paused']),firstSeenAt:z.iso.datetime(),lastCheckedAt:z.iso.datetime().nullable(),lastSuccessfulCheckAt:z.iso.datetime().nullable(),lastError:z.string().max(300).nullable(),partial:z.boolean(),lastResultCount:z.number().int().nonnegative(),lastRequestCount:z.number().int().nonnegative(),createdAt:z.iso.datetime(),updatedAt:z.iso.datetime()}).strict();
+export const watchedSellerSchema=z.object({id:z.uuid(),sellerType:sellerTypeSchema.default('sourcing'),identityVerification:z.enum(['unknown','user_confirmed','api_confirmed']).default('unknown'),sellerUsername:sellerUsernameSchema,sellerKey:z.string().min(1).max(64),storeName:z.string().max(200).nullable(),storeUrl:safeHttpUrl.nullable(),sellerCountry:z.string().max(80).nullable(),feedbackPercentage:z.number().min(0).max(100).nullable(),feedbackScore:z.number().int().nonnegative().nullable(),tags:z.array(z.string().trim().min(1).max(40)).max(12),notes:z.string().max(5000),status:z.enum(['active','paused']),firstSeenAt:z.iso.datetime(),lastCheckedAt:z.iso.datetime().nullable(),lastSuccessfulCheckAt:z.iso.datetime().nullable(),lastError:z.string().max(300).nullable(),partial:z.boolean(),lastResultCount:z.number().int().nonnegative(),lastRequestCount:z.number().int().nonnegative(),createdAt:z.iso.datetime(),updatedAt:z.iso.datetime()}).strict();
 export type WatchedSeller=z.infer<typeof watchedSellerSchema>;
 export const listingEventKinds=['NEW','UNCHANGED','PRICE_DOWN','PRICE_UP','MISSING','RETURNED','DETAIL_CHANGED'] as const;
 export type ListingEventKind=typeof listingEventKinds[number];

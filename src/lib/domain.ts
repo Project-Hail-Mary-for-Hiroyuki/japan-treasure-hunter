@@ -1,6 +1,7 @@
 import { cameraStateReason } from './camera';
 import Decimal from 'decimal.js';
 import type { Comparable, Product, Scenario, Search, Settings } from './model';
+import { dayDiff,localDateString } from './safe';
 
 const D=(v:Decimal.Value)=>new Decimal(v);
 const yen=(v:Decimal)=>v.toDecimalPlaces(0,Decimal.ROUND_HALF_UP).toNumber();
@@ -30,11 +31,11 @@ export function quantile(values:number[],q:number){
   return D(a[lo]).plus(D(a[Math.min(lo+1,a.length-1)]).minus(a[lo]).times(pos-lo)).toNumber();
 }
 export function marketStats(p:Product,comparables:Comparable[],now=new Date()){
-  const end=now.getTime(), start=end-90*86400000;
+  const today=localDateString(now);
   const rows=comparables.filter(c=>c.productId===p.id).map(c=>{
     let reason=exclusionReason(p,c);
-    const at=Date.parse(c.soldDate+'T00:00:00Z');
-    if(!reason && (at < start || at > end))reason='直近90日の対象期間外';
+    const age=dayDiff(today,c.soldDate);
+    if(!reason && (!Number.isFinite(age) || age < 0 || age > 90))reason='直近90日の対象期間外';
     return {item:c,reason};
   });
   const eligible=rows.filter(c=>!c.reason).map(c=>c.item);
@@ -114,8 +115,9 @@ export function assessment(p:Product,cs:Comparable[],searches:Search[],s:Setting
   if(stats.q3!==null&&Number(v.saleUsd)>stats.q3*1.25)blocking.push('想定販売価格が実売の上位25%点を25%以上上回っています。価格または比較事例を見直してください');
   if(!s.ratesConfirmed)blocking.push('手数料と送料は試算用の仮定です。適用条件を確認してください');
   if(!v.priceEvidence.trim()||Number(v.saleUsd)<=0)blocking.push('想定販売価格とその根拠を入力してください');
-  if(now.getTime()-Date.parse(s.fxDate)>7*86400000)blocking.push('為替の確認日から7日以上経過しています');
-  if(s.fxDate>now.toISOString().slice(0,10))blocking.push('為替の確認日を未来にはできません');
+  const fxAgeDays=dayDiff(localDateString(now),s.fxDate);
+  if(!Number.isFinite(fxAgeDays)||fxAgeDays>7)blocking.push('為替の確認日から7日以上経過しています');
+  if(fxAgeDays<0)blocking.push('為替の確認日を未来にはできません');
   if(!full)reasons.push('検索範囲を確認した最新の件数がないため、需要と競合は採点対象外です');
   if(stats.count===0)reasons.push('実売証拠がありません。売れていないのか、市場に出ていないのかは不明です');
   if(full?.soldCount===0&&full.activeCount===0)reasons.push('観測した範囲では売却も出品も0件です。希少性の証明にはなりません');
@@ -128,7 +130,7 @@ export function assessment(p:Product,cs:Comparable[],searches:Search[],s:Setting
   if(p.price===null||p.domesticShipping===null)redFlags.push('DOMESTIC_UNCONFIRMED');
   if(p.blocked)redFlags.push('RISK_BLOCKED');
   if(!s.ratesConfirmed)redFlags.push('FEES_UNCONFIRMED');
-  if(now.getTime()-Date.parse(s.fxDate)>7*86400000||Date.parse(s.fxDate)>now.getTime())redFlags.push('FX_STALE');
+  if(!Number.isFinite(fxAgeDays)||fxAgeDays>7||fxAgeDays<0)redFlags.push('FX_STALE');
   if(v.shippingQuote&&!v.shippingQuote.confirmed)redFlags.push('SHIPPING_UNCONFIRMED');
   if(v.priceSourceKind==='active'||!v.priceEvidence.trim()||Number(v.saleUsd)<=0)redFlags.push('PRICE_UNCONFIRMED');
   if(stats.count<3)redFlags.push('SOLD_SAMPLE_TOO_SMALL');

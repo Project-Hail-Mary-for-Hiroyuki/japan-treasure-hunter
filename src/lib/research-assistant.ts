@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { isEbayUrl,safeHttpUrl } from './safe';
 import type { DemandInput } from './demand';
 
 export const webResearchInput=z.object({prompt:z.string().trim().min(5,'調べたい内容をもう少し詳しく入力してください').max(1000)}).strict();
 export type WebResearchInput=z.infer<typeof webResearchInput>;
 
-export const webEvidenceSchema=z.object({id:z.string(),title:z.string(),url:z.url(),snippet:z.string(),engine:z.string()});
+export const webEvidenceSchema=z.object({id:z.string(),title:z.string(),url:safeHttpUrl,snippet:z.string(),engine:z.string()});
 export type WebEvidence=z.infer<typeof webEvidenceSchema>;
 export const webCandidateSchema=z.object({id:z.string(),name:z.string(),brand:z.string(),model:z.string(),query:z.string(),category:z.enum(['腕時計','筆記具','カメラ・レンズ']),condition:z.enum(['全状態','新品','中古','故障・部品取り']),evidenceIds:z.array(z.string()),sourceCount:z.number().int().min(1),rationale:z.string(),demandVerified:z.literal(false)});
 export type WebCandidate=z.infer<typeof webCandidateSchema>;
@@ -93,7 +94,7 @@ function candidateModel(title:string,brand:string,category:WebResearchPlan['cate
 
 export function extractWebCandidates(evidence:WebEvidence[],plan:WebResearchPlan):WebCandidate[]{
   const map=new Map<string,{brand:string;model:string;ids:Set<string>;ebay:number}>();
-  for(const e of evidence){const brand=findBrand(e.title,plan.category)||findBrand(e.snippet,plan.category);if(!brand)continue;const model=candidateModel(e.title,brand,plan.category)||candidateModel(e.snippet,brand,plan.category);if(!model)continue;const key=(brand+'|'+model).normalize('NFKC').toUpperCase().replace(/[\s‐‑‒–—−-]/g,'');const old=map.get(key)??{brand,model,ids:new Set<string>(),ebay:0};old.ids.add(e.id);if(new URL(e.url).hostname.toLowerCase().endsWith('ebay.com'))old.ebay++;map.set(key,old);}
+  for(const e of evidence){const brand=findBrand(e.title,plan.category)||findBrand(e.snippet,plan.category);if(!brand)continue;const model=candidateModel(e.title,brand,plan.category)||candidateModel(e.snippet,brand,plan.category);if(!model)continue;const key=(brand+'|'+model).normalize('NFKC').toUpperCase().replace(/[\s‐‑‒–—−-]/g,'');const old=map.get(key)??{brand,model,ids:new Set<string>(),ebay:0};old.ids.add(e.id);if(isEbayUrl(e.url))old.ebay++;map.set(key,old);}
   const ranked=[...map.entries()].map(([id,x])=>({id,name:`${x.brand} ${x.model}`,brand:x.brand==='NIKKOR'?'Nikon':x.brand,model:x.model,query:`${x.brand} ${x.model}`,category:plan.category,condition:plan.condition,evidenceIds:[...x.ids],sourceCount:x.ids.size,rationale:`Web検索${x.ids.size}件で商品名候補を確認${x.ebay?`（eBay ${x.ebay}件）`:''}。販売件数・需要はまだ未確認です。`,demandVerified:false as const})).sort((a,b)=>b.sourceCount-a.sourceCount||a.name.localeCompare(b.name));
   const groups=new Map<string,WebCandidate[]>();for(const c of ranked)groups.set(c.brand,[...(groups.get(c.brand)??[]),c]);const out:WebCandidate[]=[];for(let round=0;out.length<12;round++){let added=false;for(const group of groups.values()){if(group[round]){out.push(group[round]);added=true;if(out.length===12)break;}}if(!added)break;}return out;
 }

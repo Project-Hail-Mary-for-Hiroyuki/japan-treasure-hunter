@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { db,sqlite,dataDir } from './db';
 import * as t from './schema';
 import { productInput,comparableInput,searchInput,settingsSchema,scenarioSchema,datasetSchema,defaultSettings,statuses,type Dataset,type Product,type Source,type Settings } from '../lib/model';
+import { localDateString } from '../lib/safe';
 import { assessment,effectiveSettings } from '../lib/domain';
 import { ocrSchema,extractScreenshot } from '../lib/screenshot';
 import { ebayListingSchema,canUseEbayPrice,type EbayListing } from '../lib/ebay';
@@ -181,7 +182,7 @@ export function createSearch(productId:string,input:unknown){
     db().insert(t.searches).values({id:x.id,productId,data:x}).run();invalidate(productId);return x;
   })();
 }
-export function saveSettings(input:unknown){const value=settingsSchema.parse(input);if(value.fxDate>now().slice(0,10))throw new AppError('為替の確認日を未来にはできません');return sqlite().transaction(()=>{
+export function saveSettings(input:unknown){const value=settingsSchema.parse(input);if(value.fxDate>localDateString())throw new AppError('為替の確認日を未来にはできません');return sqlite().transaction(()=>{
   db().insert(t.settings).values({id:1,data:value}).onConflictDoUpdate({target:t.settings.id,set:{data:value}}).run();
   const ps=db().select().from(t.products).all();for(const row of ps)if(row.data.status==='仕入れ候補')invalidate(row.id);
   return value;
@@ -219,6 +220,14 @@ export function addImage(productId:string,bytes:Buffer,description:string,url:st
   getProduct(productId);const hash=createHash('sha256').update(bytes).digest('hex');
   writeFileSync(path.join(dataDir,'uploads',hash+'.png'),bytes,{mode:0o600});
   return sqlite().transaction(()=>{const source:Source={id:id(),productId,type:'画像',url,query:'ユーザー提供画像',capturedAt:now(),raw:description,fileHash:hash};db().insert(t.sources).values({id:source.id,productId,data:source}).run();addHistory(productId,'画像追加','','',description);return source;})();
+}
+export function readUploadedImage(hash:string){
+  if(!/^[a-f0-9]{64}$/.test(hash))throw new AppError('画像がありません',404);
+  const data=dataset();
+  if(![...data.sources,...data.marketProfiles.flatMap(p=>p.sources)].some(s=>s.fileHash===hash))throw new AppError('画像がありません',404);
+  const filePath=path.join(dataDir,'uploads',hash+'.png');
+  if(!existsSync(filePath))throw new AppError('画像がありません',404);
+  return readFileSync(filePath);
 }
 const backupSchema=z.object({format:z.literal('jth-backup'),version:z.literal(1),createdAt:z.iso.datetime(),sha256:z.string().regex(/^[a-f0-9]{64}$/),payload:z.string().max(70_000_000)}).strict();
 const payloadSchema=z.object({data:datasetSchema,images:z.array(z.object({hash:z.string().regex(/^[a-f0-9]{64}$/),base64:z.string().max(16_000_000)}).strict()).max(10000)}).strict();
@@ -273,7 +282,7 @@ function parseBackup(input:unknown){
   for(const x of value.images){const bytes=Buffer.from(x.base64,'base64');if(bytes.length>10_000_000||bytes.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||createHash('sha256').update(bytes).digest('hex')!==x.hash)throw new AppError('画像の整合性が不正です');}
   return value;
 }
-export function validateBackup(input:unknown){const {data,images}=parseBackup(input);return {products:data.products.length,comparables:data.comparables.length,images:images.length,cameraCatalog:data.cameraCatalog.length,marketProfiles:data.marketProfiles.length,research:data.research.length,demandObservations:data.demandObservations.length,marketSnapshots:data.marketSnapshots.length,treasures:data.treasures.length,procurementSources:data.procurementSources.length};}
+export function validateBackup(input:unknown){const {data,images}=parseBackup(input);return {products:data.products.length,comparables:data.comparables.length,images:images.length,cameraCatalog:data.cameraCatalog.length,marketProfiles:data.marketProfiles.length,research:data.research.length,demandObservations:data.demandObservations.length,marketSnapshots:data.marketSnapshots.length,treasures:data.treasures.length,procurementSources:data.procurementSources.length,saleOutcomes:data.saleOutcomes.length,watchlist:data.watchlist.length,watchedSellers:data.watchedSellers.length,sellerListings:data.sellerListings.length,sellerListingEvents:data.sellerListingEvents.length};}
 export function restore(input:unknown){
   const {data,images}=parseBackup(input);
   // 有効な復旧の直前に現データを保存。失敗した場合はDB transactionが巻き戻す。

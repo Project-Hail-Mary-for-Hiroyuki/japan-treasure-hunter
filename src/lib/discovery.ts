@@ -1,5 +1,6 @@
 import { emptyProduct,type Dataset,type MarketProfile,type Product,type ResearchCandidate } from './model';
 import { incompleteIdentity,marketStats,normalizeModel,profit } from './domain';
+import { dayDiff,localDateString } from './safe';
 import { modelHints } from './sold-import';
 
 /** Comparison template only: never persisted as stock or an acquisition candidate. */
@@ -36,7 +37,7 @@ export function discover(data:Dataset,now=new Date(),options:{shipping?:string;c
   const {entry}=r;
   if(!entry.identified||entry.stats.count<3||entry.stats.q1===null)return stop('実売相場の調査待ち',`採用可能な直近90日の実売は${entry.stats.count}件。比較条件の確認と3件以上の実売が必要です。希少品か需要不足かは未判定`);
   const age=now.getTime()-Date.parse(row.capturedAt);if(!Number.isFinite(age)||age< -60000||age>7*86400000)return stop('国内価格が古い','国内候補の取得から7日超、または取得日時が不正です。元ページで在庫・価格を確認してください');
-  const fxAge=now.getTime()-Date.parse(data.settings.fxDate+'T00:00:00Z');if(!Number.isFinite(fxAge)||fxAge< -86400000||fxAge>7*86400000)return stop('為替を更新','為替の確認日を更新してから比較してください');
+  const fxAgeDays=dayDiff(localDateString(now),data.settings.fxDate);if(!Number.isFinite(fxAgeDays)||fxAgeDays<0||fxAgeDays>7)return stop('為替を更新','為替の確認日を更新してから比較してください');
   const assumed=options.shipping&&/^\d{1,9}(\.\d{1,4})?$/.test(options.shipping)?options.shipping:null;
   const shipping=row.domesticShipping??assumed;r.shippingAssumed=row.domesticShipping===null&&assumed!==null;
   if(row.price===null||shipping===null)return stop('国内価格・送料を確認','不明な国内価格・送料を0円として計算しません');

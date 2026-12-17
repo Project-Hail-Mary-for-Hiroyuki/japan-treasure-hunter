@@ -4,6 +4,7 @@ import { operationCondition } from '@/lib/camera';
 import { useState } from 'react';
 import type { Product,ComparableInput,SearchInput } from '@/lib/model';
 import { conditions } from '@/lib/model';
+import { localDateString } from '@/lib/safe';
 import { Field,Panel } from './ui';
 export function MarketForm({product,onSave,onCancel,busy,initial}:{product:Product;onSave:(v:ComparableInput)=>Promise<boolean>;onCancel:()=>void;busy:boolean;initial?:ComparableInput}){
   const [v,set]=useState<ComparableInput>(initial??{title:product.name,brand:product.brand,model:'',variant:'',condition:'中古・未確認',kind:'sold',match:'未確認',price:'',shipping:null,currency:'USD',priceConfirmed:false,format:'固定価格',bestOffer:false,bundle:false,soldDate:'',sellerCountry:'',buyerCountry:'',url:'',sourceName:'eBay Product Research',query:product.model||product.name,capturedAt:new Date().toISOString(),evidence:''});
@@ -20,7 +21,7 @@ export function MarketForm({product,onSave,onCancel,busy,initial}:{product:Produ
   <Field label="販売通貨"><select value={v.currency} onChange={e=>field('currency',e.target.value as ComparableInput['currency'])}>{['USD','JPY','EUR','GBP'].map(x=><option key={x}>{x}</option>)}</select></Field>
   <Field label="商品価格（選択した通貨）"><input required type="number" min="0" step="0.01" value={v.price} onChange={e=>field('price',e.target.value)}/></Field>
   <Field label="購入者送料（不明なら空欄）"><input type="number" min="0" step="0.01" value={v.shipping??''} onChange={e=>field('shipping',e.target.value===''?null:e.target.value)}/></Field>
-  <Field label="販売日"><input type="date" required={v.kind==='sold'} value={v.soldDate} max={new Date().toISOString().slice(0,10)} onChange={e=>field('soldDate',e.target.value)}/></Field>
+  <Field label="販売日"><input type="date" required={v.kind==='sold'} value={v.soldDate} max={localDateString()} onChange={e=>field('soldDate',e.target.value)}/></Field>
   <Field label="販売方式"><select value={v.format} onChange={e=>field('format',e.target.value as ComparableInput['format'])}><option>固定価格</option><option>オークション</option></select></Field>
   <Field label="出品者の国"><input value={v.sellerCountry} onChange={e=>field('sellerCountry',e.target.value)} placeholder="不明なら空欄"/></Field>
   <Field label="購入者の国"><input value={v.buyerCountry} onChange={e=>field('buyerCountry',e.target.value)} placeholder="不明なら空欄。販売サイトの国とは別です。"/></Field>

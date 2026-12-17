@@ -4,14 +4,11 @@ import { registerSeller,editSeller,deleteSeller,researchSellerListing,saveListin
 import { watchlistSellers,sellerSignals } from '@/lib/watchlist';
 import { z } from 'zod';
 import sharp from 'sharp';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import * as markets from '@/server/market-profiles';
 import * as repo from '@/server/repository';
 import { saveDemandObservation,saveDemandObservations } from '@/server/demand';
 import { recheckTreasure,saveManualMarketSnapshot,saveMarketSnapshot,saveProcurementSource,saveSaleOutcome,saveTreasure } from '@/server/intelligence';
 import { guard,readJson } from '@/server/security';
-import { dataDir } from '@/server/db';
 import { safeUrl,scenarioSchema } from '@/lib/model';
 import { previewCsv,importCsv,exportCsv } from '@/server/csv';
 import { recognizeScreenshot,discardScreenshot } from '@/server/screenshot';
@@ -36,8 +33,7 @@ async function handle(req:Request,context:Context){
       if(area==='csv-export'||area==='csv-template')return new Response(area==='csv-export'?exportCsv(repo.dataset()):'\uFEFFname,category,brand,model,variant,price,domesticShipping,purchaseFee,url,notes\r\n',{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'no-store','Content-Disposition':`attachment; filename="${area}.csv"`}});
       if(area==='backup')return new Response(JSON.stringify(repo.backup()),{headers:{'Content-Type':'application/json','Cache-Control':'no-store','Content-Disposition':`attachment; filename="treasure-backup-${new Date().toISOString().slice(0,10)}.json"`}});
       if(area==='images'&&productId&&/^[a-f0-9]{64}$/.test(productId)){
-        const data=repo.dataset();if(![...data.sources,...data.marketProfiles.flatMap(p=>p.sources)].some(s=>s.fileHash===productId))throw new repo.AppError('画像がありません',404);
-        return new Response(readFileSync(path.join(dataDir,'uploads',productId+'.png')),{headers:{'Content-Type':'image/png','Cache-Control':'private, max-age=3600'}});
+        return new Response(repo.readUploadedImage(productId),{headers:{'Content-Type':'image/png','Cache-Control':'private, max-age=3600'}});
       }
     }
     if(req.method==='POST'){

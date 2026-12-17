@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import Decimal from 'decimal.js';
 import { quantile,normalizeModel } from './domain';
+import { localDateString } from './safe';
 import { parseSoldText } from './sold-import';
 import type { SellerListingEvent } from './seller-watch-schema';
 
@@ -9,7 +10,7 @@ import type { SellerSaleEvidence } from './seller-sales-schema';
 
 export function saleDateBoundsError(v:Pick<SellerSaleEvidence,'soldDate'|'retrievedAt'>,now=new Date()){
   if(Date.parse(v.retrievedAt)>now.getTime())return '取得日時を未来にはできません';
-  if(v.soldDate&&(v.soldDate>now.toISOString().slice(0,10)||v.soldDate>v.retrievedAt.slice(0,10)))return '販売日は取得日以前にしてください';
+  if(v.soldDate&&(v.soldDate>localDateString(now)||v.soldDate>localDateString(new Date(v.retrievedAt))))return '販売日は取得日以前にしてください';
   return null;
 }
 

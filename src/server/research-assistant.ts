@@ -1,19 +1,27 @@
 import { z } from 'zod';
 import { AppError } from './repository';
 import { extractWebCandidates,planWebResearch,webResearchInput,webResearchResultSchema,type WebEvidence } from '../lib/research-assistant';
+import { isSafeHttpUrl } from '../lib/safe';
 
-const searxResult=z.object({title:z.string().default(''),content:z.string().nullish().default(''),url:z.string().url(),engines:z.array(z.string()).optional()});
+const searxResult=z.object({title:z.string().default(''),content:z.string().nullish().default(''),url:z.string(),engines:z.array(z.string()).optional()});
 const searxResponse=z.object({results:z.array(searxResult).default([])});
+const maxResponseBytes=2_000_000;
 function endpoint(){
   const raw=process.env.JTH_SEARXNG_URL||'http://127.0.0.1:8080';let u:URL;try{u=new URL(raw);}catch{throw new AppError('JTH_SEARXNG_URLの形式を確認してください',500);}
-  if(u.protocol!=='http:'||!['127.0.0.1','localhost','::1'].includes(u.hostname))throw new AppError('Web検索はローカルSearXNGだけに接続できます',500);return u;
+  if(u.protocol!=='http:'||!['127.0.0.1','localhost','::1','[::1]'].includes(u.hostname))throw new AppError('Web検索はローカルSearXNGだけに接続できます',500);return u;
+}
+async function readBoundedText(res:Response,max:number){
+  const reader=res.body?.getReader();if(!reader)return '';
+  const chunks:Uint8Array[]=[];let total=0;
+  while(true){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>max){await reader.cancel();throw new AppError('Web検索結果が大きすぎます',502);}chunks.push(value);}
+  return Buffer.concat(chunks).toString('utf8');
 }
 async function search(query:string,index:number):Promise<WebEvidence[]>{
   const u=new URL('/search',endpoint());u.searchParams.set('q',query);u.searchParams.set('format','json');
-  let res:Response;try{res=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(8000)});}catch{throw new AppError('ローカルSearXNG（127.0.0.1:8080）に接続できません。SearXNGを起動してください',502);}
-  if(!res.ok){await res.body?.cancel();throw new AppError(`SearXNG検索に失敗しました（HTTP ${res.status}）`,502);}const text=await res.text();if(text.length>2_000_000)throw new AppError('Web検索結果が大きすぎます',502);
+  let res:Response;try{res=await fetch(u,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});}catch{throw new AppError('ローカルSearXNG（127.0.0.1:8080）に接続できません。SearXNGを起動してください',502);}
+  if(!res.ok){await res.body?.cancel();throw new AppError(`SearXNG検索に失敗しました（HTTP ${res.status}）`,502);}const text=await readBoundedText(res,maxResponseBytes);
   let raw:unknown;try{raw=JSON.parse(text);}catch{throw new AppError('SearXNGの検索結果を読み取れません',502);}const parsed=searxResponse.safeParse(raw);if(!parsed.success)throw new AppError('SearXNGの検索結果形式を確認できません',502);
-  return parsed.data.results.slice(0,10).map((r,i)=>({id:`${index}-${i}`,title:r.title.slice(0,300),url:r.url,snippet:(r.content??'').replace(/\s+/g,' ').slice(0,1000),engine:(r.engines??[]).slice(0,3).join(', ')||'SearXNG'}));
+  return parsed.data.results.filter(r=>isSafeHttpUrl(r.url)).slice(0,10).map((r,i)=>({id:`${index}-${i}`,title:r.title.slice(0,300),url:r.url,snippet:(r.content??'').replace(/\s+/g,' ').slice(0,1000),engine:(r.engines??[]).slice(0,3).join(', ')||'SearXNG'}));
 }
 export async function runWebResearch(input:unknown){
   const {prompt}=webResearchInput.parse(input),now=new Date(),plan=planWebResearch(prompt,now);
