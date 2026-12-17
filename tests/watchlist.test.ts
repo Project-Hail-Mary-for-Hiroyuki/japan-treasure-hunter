@@ -1,7 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mkdtempSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import {
   parseEbayItemUrl,

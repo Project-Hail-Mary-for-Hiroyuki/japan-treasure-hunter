@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { watchlistIdentity } from './watchlist';
 import { canonicalProductKey } from './intelligence';
 import type { SellerListing, ListingEventKind } from './seller-watch-schema';

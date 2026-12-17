@@ -9,6 +9,15 @@ export function isSafeHttpUrl(value: string): boolean {
   }
 }
 
+export function hasUnsafeUrlChars(value: string): boolean {
+  if (/[\\\s]/.test(value)) return true;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
 export const safeHttpUrl = z.url().refine(isSafeHttpUrl, 'http/httpsのURLを入力してください');
 
 export function isEbayHost(hostname: string): boolean {

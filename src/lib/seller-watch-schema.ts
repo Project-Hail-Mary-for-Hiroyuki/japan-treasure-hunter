@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { safeHttpUrl } from './safe';
+import { hasUnsafeUrlChars, safeHttpUrl } from './safe';
 import { sellerSaleEvidenceSchema } from './seller-sales-schema';
 import { titleStudySchema, descriptionStudySchema, listingReferenceSchema } from './listing-study';
 export const sellerTypes = ['sourcing', 'competitor', 'reference'] as const;
@@ -54,8 +54,7 @@ export function parseSellerInput(raw: string) {
       storeUrl: null,
       needsConfirmation: false,
     };
-  if (/[\\\s\u0000-\u001f\u007f]/.test(input))
-    throw new Error('正規のeBayセラーURLを入力してください');
+  if (hasUnsafeUrlChars(input)) throw new Error('正規のeBayセラーURLを入力してください');
   const u = new URL(input);
   if (
     u.protocol !== 'https:' ||

@@ -8,8 +8,7 @@ vi.hoisted(() => {
 });
 it('migrates a populated v8 DB and old JSON backups without changing existing IDs or product rows', async () => {
   const storage = await import('../src/server/db'),
-    r = await import('../src/server/seller-watch'),
-    base = await import('../src/server/repository');
+    r = await import('../src/server/seller-watch');
   const seller = r.registerSeller({ seller: 'old_seller' }).seller,
     at = new Date().toISOString();
   const item = {

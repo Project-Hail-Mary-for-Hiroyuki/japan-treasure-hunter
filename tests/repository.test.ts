@@ -13,7 +13,14 @@ beforeAll(async () => {
   csv = await import('../src/server/csv');
 });
 function input() {
-  const { id, status, createdAt, updatedAt, revision, ...value } = product;
+  const {
+    id: _id,
+    status: _status,
+    createdAt: _createdAt,
+    updatedAt: _updatedAt,
+    revision: _revision,
+    ...value
+  } = product;
   return value;
 }
 describe('ローカル保存・原文・復旧', () => {
@@ -83,7 +90,13 @@ describe('ローカル保存・原文・復旧', () => {
   });
   it('Sold証拠の重複を防止し出典を孤立させない', () => {
     const p = repo.createProduct(input());
-    const { id, productId, sourceId, createdAt, ...c } = comparable({
+    const {
+      id: _id,
+      productId: _productId,
+      sourceId: _sourceId,
+      createdAt: _createdAt,
+      ...c
+    } = comparable({
       url: 'https://www.ebay.com/itm/123456789012?utm_source=one',
     });
     repo.createComparable(p.id, c);

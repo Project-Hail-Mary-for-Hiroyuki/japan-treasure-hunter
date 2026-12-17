@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   parseSellerInput,
   sellerCandidate,
-  listingDifference,
   sellerSignals,
   type SellerSearchItem,
 } from '../src/lib/seller-watch';

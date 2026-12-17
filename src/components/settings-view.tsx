@@ -1,14 +1,6 @@
 'use client';
 import { useState } from 'react';
-import {
-  Save,
-  ShieldCheck,
-  ArrowDownToLine,
-  Upload,
-  HardDrive,
-  Lock,
-  CheckCircle2,
-} from 'lucide-react';
+import { Save, ArrowDownToLine, Upload, HardDrive } from 'lucide-react';
 import type { Settings } from '@/lib/model';
 import { localDateString } from '@/lib/safe';
 import { Panel, SectionHead, Field, Badge } from './ui';

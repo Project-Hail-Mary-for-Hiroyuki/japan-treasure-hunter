@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { extractScreenshot } from './screenshot';
 import { canonicalProductKey, productMatchConfidence } from './intelligence';
 import { emptyProduct, type Product } from './model';
+import { hasUnsafeUrlChars } from './safe';
 import { ebayItemIdSchema, type WatchlistItem } from './watchlist-schema';
 export { watchlistItemSchema, type WatchlistItem } from './watchlist-schema';
 const domains = new Set([
@@ -21,7 +22,7 @@ const domains = new Set([
   'ebay.pl',
 ]);
 export function parseEbayItemUrl(raw: string) {
-  if (raw.length > 2048 || /[\\\s\u0000-\u001f\u007f]/.test(raw))
+  if (raw.length > 2048 || hasUnsafeUrlChars(raw))
     throw new Error('正規のeBay商品URLを入力してください');
   const u = new URL(raw);
   if (

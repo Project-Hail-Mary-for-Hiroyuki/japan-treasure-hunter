@@ -86,7 +86,14 @@ describe('比較前の商品同定', () => {
       'シリーズ'
     ));
   it('推定を確認済みとして自動保存しない', () => {
-    const { id, status, createdAt, updatedAt, revision, ...input } = product;
+    const {
+      id: _id,
+      status: _status,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      revision: _revision,
+      ...input
+    } = product;
     expect(productInput.parse({ ...input, identity: '推定' }).identity).toBe('推定');
     expect(productInput.safeParse({ ...input, identityEvidence: '' }).success).toBe(false);
   });

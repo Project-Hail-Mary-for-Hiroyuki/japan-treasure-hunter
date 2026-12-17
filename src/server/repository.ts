@@ -25,7 +25,6 @@ import {
   type Dataset,
   type Product,
   type Source,
-  type Settings,
 } from '../lib/model';
 import { localDateString } from '../lib/safe';
 import { assessment, effectiveSettings } from '../lib/domain';
@@ -372,7 +371,8 @@ export function canonicalUrl(url: string) {
   const ebay = u.hostname === 'ebay.com' || u.hostname.endsWith('.ebay.com');
   const item = ebay ? u.pathname.match(/\/itm\/(?:[^/]+\/)?(\d+)/) : null;
   if (item) return `https://www.ebay.com/itm/${item[1]}`;
-  for (const k of [...u.searchParams.keys()]) if (k.startsWith('utm_')) u.searchParams.delete(k);
+  for (const k of Array.from(u.searchParams.keys()))
+    if (k.startsWith('utm_')) u.searchParams.delete(k);
   return u.toString();
 }
 export function createComparable(productId: string, input: unknown) {

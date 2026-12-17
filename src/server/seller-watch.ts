@@ -24,7 +24,7 @@ import {
   type SellerListing,
   type SellerListingEvent,
 } from '../lib/seller-watch-schema';
-import { watchlistItemSchema, type WatchlistItem } from '../lib/watchlist-schema';
+import { watchlistItemSchema } from '../lib/watchlist-schema';
 
 const now = () => new Date().toISOString();
 const sellerInput = z

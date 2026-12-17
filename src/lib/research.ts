@@ -28,7 +28,7 @@ export function listingUrl(value: string) {
       u.search = '';
       u.pathname = u.pathname.replace(/\/$/, '');
     } else
-      for (const key of [...u.searchParams.keys()])
+      for (const key of Array.from(u.searchParams.keys()))
         if (key.startsWith('utm_') || key === 'srsltid') u.searchParams.delete(key);
     return u.toString();
   } catch {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { money, conditions, isoDate, type Product, type Source } from './model';
+import { money, conditions, type Product, type Source } from './model';
 import { normalizeModel } from './domain';
 export const soldRowSchema = z.object({
   raw: z.string().max(20000),
@@ -120,7 +120,7 @@ function amounts(s: string) {
 function saleDate(s: string) {
   const found: string[] = [];
   for (const m of s.matchAll(
-    /(?:Sold|売却済み|販売済み|落札日)\s*[:：]?\s*(\d{4})[年\/-](\d{1,2})[月\/-](\d{1,2})日?/gi
+    /(?:Sold|売却済み|販売済み|落札日)\s*[:：]?\s*(\d{4})[年/-](\d{1,2})[月/-](\d{1,2})日?/gi
   ))
     found.push(`${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`);
   for (const m of s.matchAll(/\bSold\s+([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/gi)) {

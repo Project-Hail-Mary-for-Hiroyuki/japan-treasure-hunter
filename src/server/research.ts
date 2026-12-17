@@ -40,7 +40,7 @@ export function importResearch(input: unknown) {
     for (const index of new Set(batch.selected)) {
       const row = parsed.rows[index];
       if (!row) throw new AppError('読み取り結果が変わりました。もう一度一覧を確認してください');
-      const { raw, warnings, ...value } = row;
+      const { raw, warnings: _warnings, ...value } = row;
       // Without a URL, identical titles/prices can be different listings. Only dedupe exact batch retries.
       const fingerprint = value.url
         ? 'url:' + listingUrl(value.url)
@@ -177,7 +177,13 @@ export function promoteResearch(id: string, input: unknown) {
     if (v.reuseConfirmed && reference) {
       for (const { item: c, reason } of marketStats(reference, all.comparables).rows) {
         if (reason) continue;
-        const { id: cid, productId: pid, sourceId, createdAt, ...value } = c;
+        const {
+          id: _cid,
+          productId: _pid,
+          sourceId: _sourceId,
+          createdAt: _createdAt,
+          ...value
+        } = c;
         createComparable(p.id, {
           ...value,
           evidence: (
